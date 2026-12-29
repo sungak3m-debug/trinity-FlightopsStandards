@@ -59,6 +59,14 @@
         );
       },
       add: function(p) { return db.collection('lunch-rounds').add(p); },
+      replace: function(oldId,obj) {
+        var oldRef=db.collection('lunch-rounds').doc(oldId), newRef=db.collection('lunch-rounds').doc();
+        return db.runTransaction(function(tx){ return tx.get(oldRef).then(function(s){
+          if(!s.exists || s.data().status!=='open') throw new Error('closed');
+          tx.update(oldRef,{status:'replaced',decidedAt:Date.now(),replacedBy:obj.proposer,pushResult:true});
+          tx.set(newRef,obj);
+        }); });
+      },
       vote: function(id,name,v) { return db.collection('lunch-rounds').doc(id).update('votes.'+name,v); },
       settle: function(id,status) {
         var ref=db.collection('lunch-rounds').doc(id);
@@ -595,6 +603,28 @@ body{word-break:keep-all;overflow-wrap:break-word}
 .push-sheet .sheet-close{margin-top:12px}
 .mini-toast{position:fixed;left:50%;bottom:calc(28px + env(safe-area-inset-bottom));transform:translate(-50%,10px);max-width:86vw;padding:11px 18px;border-radius:22px;background:rgba(59,50,52,.94);color:#fff;font-size:13.5px;font-weight:700;opacity:0;transition:opacity .25s ease,transform .3s var(--ease);z-index:9999;text-align:center}
 .mini-toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* ===== 미니게임 ===== */
+.btn-game{display:block;width:100%;margin-top:12px;padding:12px 8px;border-radius:12px;border:none;background:var(--ink);color:#fff;font-size:14px;font-weight:800;cursor:pointer;white-space:nowrap}
+.btn-game.off{background:var(--g100);color:var(--g400)}
+.game-left{margin-top:6px;text-align:center;font-size:12px;color:var(--g400)}
+.game-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;font-weight:800;font-size:14px}
+.game-snd{border:none;background:transparent;font-size:18px;cursor:pointer;padding:2px 6px}
+.game-hearts{letter-spacing:1px;white-space:nowrap}
+.game-sky{position:relative;height:260px;border-radius:16px;overflow:hidden;background:linear-gradient(#cfe6f7,#f6efe8);touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.game-sky .cloud{position:absolute;font-style:normal;font-size:30px;opacity:.85;animation:cloudmove 9s linear infinite}
+.game-sky .c1{top:34px;left:-40px}.game-sky .c2{top:110px;left:-40px;animation-duration:13s;animation-delay:-5s;font-size:24px}
+@keyframes cloudmove{to{transform:translateX(480px)}}
+.game-plane{position:absolute;left:50%;top:-22px;font-size:44px;line-height:44px;height:44px;will-change:transform,top}
+.game-zone{position:absolute;left:12%;right:12%;background:rgba(127,199,154,.38);border:2px dashed rgba(47,122,77,.55);border-radius:10px}
+.game-runway{position:absolute;left:0;right:0;bottom:0;height:50px;background:#4b4547}
+.game-dash{position:absolute;left:8%;right:8%;top:22px;height:5px;background:repeating-linear-gradient(90deg,#fff 0 18px,transparent 18px 34px)}
+.game-msg{min-height:26px;margin:12px 0 10px;text-align:center;font-size:16px;font-weight:800}
+.game-msg.ok{color:#2f7a4d}.game-msg.bad{color:#b3433f}
+.game-tap{margin-top:0}
+.game-big{font-size:56px;text-align:center;margin:18px 0 6px}
+.game-rt{font-size:20px;font-weight:800;text-align:center}
+.game-rs{font-size:13px;color:var(--g400);text-align:center;margin:6px 0 16px}
 </style>
 </head>
 <body>
@@ -1747,7 +1777,7 @@ function dlPDF(key) {
 
 
 // ========== 알림 시스템 ==========
-const APP_VERSION = '2026.12.29.v8'; // 업데이트 시 이 값을 변경
+const APP_VERSION = '2026.12.29.v9'; // 업데이트 시 이 값을 변경
 const VERSION_KEY = 'trinity-app-version';
 const NOTIF_KEY   = 'trinity-notif-shown'; // 오늘 알림 이미 보여줬는지
 
@@ -2197,6 +2227,7 @@ function lunchTick(){
   var el=document.getElementById('lunch-count');
   if(el)el.textContent=fmtCount(deadlineMs(open.date)-Date.now());
   if(_tk%3===0)settleCheck();
+  if(_tk%15===0)gameTickRefresh();
 }
 function onLunchData(){settleCheck();renderLunch();try{lunchAlerts();}catch(e){console.error(e);}}
 function settleCheck(){
@@ -2245,25 +2276,27 @@ async function proposeFood(d){
   return true;
 }
 function closeSheets(){document.querySelectorAll('.lunch-sheet').forEach(function(e){e.remove();});}
-function openProposeSheet(pre){
-  var why=proposeBlock();if(why){toastMsg(why);return;}
+function openProposeSheet(pre,mode){
+  var rep=mode==='replace';
+  var why=rep?'':proposeBlock();if(why){toastMsg(why);return;}
+  var curOpen=lunchRounds.find(function(x){return x.status==='open';});
   closeSheets();
   var ov=mk('div','modal-overlay lunch-sheet');var box=mk('div','modal sheet');
   var head=mk('div','sheet-head');
-  head.appendChild(mk('div','sheet-title','점심 메뉴 제안'));
+  head.appendChild(mk('div','sheet-title',rep?'🛬 새 메뉴 고르기':'점심 메뉴 제안'));
   box.appendChild(head);
   var sel=pre||null;
   var rejected=lunchRounds.filter(function(r){return r.status==='rejected';}).map(function(r){return r.restaurant;});
-  var go=mk('button','sheet-go','제안하기');go.type='button';go.style.marginTop='0';
+  var go=mk('button','sheet-go',rep?'이 메뉴로 바꾸기':'제안하기');go.type='button';go.style.marginTop='0';
   var info=mk('div','pick-info');info.style.display='none';
   function updGo(){go.disabled=!sel;go.style.opacity=sel?1:.45;info.textContent='';}
   var list=mk('div','sheet-list lunch-pick');
   function draw(q){
     list.innerHTML='';q=(q||'').toLowerCase().trim();
-    var items=FOOD.filter(function(d){return !q||d.n.toLowerCase().includes(q)||d.menu.toLowerCase().includes(q)||d.place.toLowerCase().includes(q)||d.cat.toLowerCase().includes(q);}).slice(0,60);
+    var items=FOOD.filter(function(d){return !q||d.n.toLowerCase().includes(q)||d.menu.toLowerCase().includes(q)||d.place.toLowerCase().includes(q)||d.cat.toLowerCase().includes(q);});
     if(!items.length)list.appendChild(mk('div','sheet-foot','검색 결과가 없어요'));
     items.forEach(function(d){
-      var bad=rejected.indexOf(d.n)>=0;
+      var bad=rejected.indexOf(d.n)>=0||(rep&&curOpen&&curOpen.restaurant===d.n);
       var b=mk('button','sheet-opt'+(sel&&sel.n===d.n?' sel':''));b.type='button';b.disabled=bad;
       var tx=mk('span','sheet-tx');tx.appendChild(mk('b','',d.n));
       var rm=repMenu(d.menu);
@@ -2278,7 +2311,7 @@ function openProposeSheet(pre){
   box.appendChild(inp);box.appendChild(list);box.appendChild(info);
   var btns=mk('div','sheet-btns');
   var cancel=mk('button','sheet-close','취소');cancel.type='button';cancel.style.marginTop='0';cancel.onclick=closeSheets;
-  go.onclick=async function(){if(!sel)return;go.disabled=true;var ok=await proposeFood(sel);if(ok){closeSheets();gotoPage('share');}else go.disabled=false;};
+  go.onclick=async function(){if(!sel)return;go.disabled=true;var ok=rep?await replaceFood(sel):await proposeFood(sel);if(ok){closeSheets();gotoPage('share');}else go.disabled=false;};
   btns.appendChild(cancel);btns.appendChild(go);box.appendChild(btns);
   ov.appendChild(box);ov.onclick=function(e){if(e.target===ov)closeSheets();};
   document.body.appendChild(ov);
@@ -2330,6 +2363,10 @@ function renderLunch(){try{
     var bd=mk('button','vote-btn down'+(mv==='down'?' on':''),'👎 반대');bd.type='button';bd.onclick=function(){castVote(open,'down');};
     vr.appendChild(bu);vr.appendChild(bd);card.appendChild(vr);
     card.appendChild(mk('div','lunch-meta','과반수 찬성 시 확정 (찬반 동수 시에도 확정)'));
+    var gl=gameLeft(),gcd=gameCooldown(),gg=gameGrantFor(open);
+    var gb=mk('button','btn-game'+((!gg&&(gl<=0||gcd>0))?' off':''),gg?'🎁 변경권 사용하기':(gl<=0?'🎮 오늘 도전을 모두 썼어요':(gcd>0?'⏳ '+Math.ceil(gcd/60000)+'분 뒤 도전 가능':'🎮 이 메뉴 바꾸기 (미니게임)')));
+    gb.type='button';gb.onclick=openGame;card.appendChild(gb);
+    if(!gg&&gl>0&&gcd<=0)card.appendChild(mk('div','game-left','오늘 남은 도전 '+gl+'번'));
     var act2=mk('div','lunch-actions');
     var sh2=mk('button','btn-map sub','💬 카카오톡으로 투표 요청');sh2.type='button';
     sh2.onclick=function(){shareOut('점심 투표 🍽',open.proposer+'님이 「'+open.restaurant+'」을 제안했어요. 11:00까지 투표해 주세요!');};
@@ -2348,7 +2385,7 @@ function renderLunch(){try{
   if(rounds.length>1||(rounds.length===1&&!sel&&!open)){
     var det=mk('details','lunch-hist');det.appendChild(mk('summary','','오늘의 투표 기록 '+rounds.length+'건'));
     rounds.forEach(function(r){
-      var t2=tally(r),st=r.status==='selected'?'선정':(r.status==='rejected'?'부결':'진행');
+      var t2=tally(r),st=r.status==='selected'?'선정':(r.status==='rejected'?'부결':(r.status==='replaced'?'교체됨':'진행'));
       var row=mk('div','lunch-hrow');row.appendChild(mk('b','','R'+(r.round||'')+' '+r.restaurant));
       row.appendChild(mk('em','',st+' · 찬성 '+t2.up+' · 반대 '+t2.down));det.appendChild(row);
     });
@@ -2389,7 +2426,7 @@ function lunchAlertShell(title,desc){
   return {ov:ov,box:box};
 }
 function showLunchVoteAlert(r){
-  var s=lunchAlertShell('점심 투표가 열렸어요','「'+r.restaurant+'」 · '+r.proposer+'님 제안');
+  var s=lunchAlertShell(r.via==='game'?'🛬 메뉴가 바뀌었어요':'점심 투표가 열렸어요','「'+r.restaurant+'」 · '+r.proposer+'님 '+(r.via==='game'?'착륙 성공!':'제안'));
   var vr=mk('div','vote-row');vr.style.marginTop='0';
   var bu=mk('button','vote-btn up','👍 찬성');bu.type='button';bu.onclick=function(){castVote(r,'up');s.ov.remove();};
   var bd=mk('button','vote-btn down','👎 반대');bd.type='button';bd.onclick=function(){castVote(r,'down');s.ov.remove();};
@@ -2470,6 +2507,149 @@ function openPushSettings(){
 })();
 var _applyProfile1=applyProfile;
 applyProfile=function(m){_applyProfile1(m);setTimeout(function(){try{renderLunch();lunchAlerts();pushWrite();}catch(e){}},350);};
+
+// ========== 미니게임: 활주로 착륙 ==========
+const GAME_KEY='trinity-game-v1',GAME_MAX=3,GAME_CD=10*60*1000,SND_KEY='trinity-snd-v1';
+function gameLoad(){var d=kstDate(),o;try{o=JSON.parse(localStorage.getItem(GAME_KEY)||'{}');}catch(e){o={};}if(o.date!==d)o={date:d,users:{},grant:null};o.users=o.users||{};return o;}
+function gameSave(o){try{localStorage.setItem(GAME_KEY,JSON.stringify(o));}catch(e){}}
+function gameUser(o){var n=currentProfile?currentProfile.name:'_';o.users[n]=o.users[n]||{used:0,cd:0};return o.users[n];}
+function gameLeft(){var o=gameLoad(),u=gameUser(o);return Math.max(0,GAME_MAX-u.used);}
+function gameCooldown(){var o=gameLoad(),u=gameUser(o);return Math.max(0,u.cd-Date.now());}
+function gameGrantFor(r){var o=gameLoad();return !!(o.grant&&r&&o.grant.roundId===r.id&&currentProfile&&o.grant.name===currentProfile.name);}
+function gameTickRefresh(){
+  var o=gameLoad(),u=gameUser(o);
+  if(u.cd>0&&u.cd<=Date.now()){u.cd=0;gameSave(o);renderLunch();}
+  else if(u.cd>0)renderLunch();
+}
+// 효과음 (WebAudio, 파일 없음) / 진동은 실패했을 때만
+var _ac=null;
+function sndOn(){try{return localStorage.getItem(SND_KEY)!=='off';}catch(e){return true;}}
+function acx(){try{if(!_ac){var C=window.AudioContext||window.webkitAudioContext;if(C)_ac=new C();}if(_ac&&_ac.state==='suspended')_ac.resume();}catch(e){}return _ac;}
+function tone(f,t0,dur,type,vol){
+  var a=acx();if(!a||!sndOn())return;
+  try{var o=a.createOscillator(),g=a.createGain(),t=a.currentTime+t0;
+  o.type=type||'sine';o.frequency.value=f;
+  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol||0.18,t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+dur+0.05);}catch(e){}
+}
+var SND={
+  start:function(){tone(523,0,.12,'triangle');tone(784,.1,.16,'triangle');},
+  ok:function(){tone(784,0,.1,'triangle');tone(1175,.09,.18,'triangle');},
+  win:function(){[523,659,784,1047,1319].forEach(function(f,i){tone(f,i*.11,.24,'triangle',.2);});},
+  miss:function(){tone(220,0,.2,'sawtooth',.12);tone(165,.14,.28,'sawtooth',.12);},
+  over:function(){[392,330,262,196].forEach(function(f,i){tone(f,i*.18,.3,'sawtooth',.12);});}
+};
+function vibFail(p){try{if(navigator.vibrate)navigator.vibrate(p);}catch(e){}}
+
+var GAME_STAGES=[
+  {dur:2600,a:.74,b:.94},
+  {dur:2100,a:.77,b:.93},
+  {dur:1700,a:.80,b:.92}
+];
+var GH=260,GRW=50,GPH=44;
+function gameY(t){var cs=-GPH/2,ce=GH-GRW-8;return cs+t*(ce-cs);}
+function openGame(){
+  var r=lunchRounds.find(function(x){return x.status==='open';});
+  if(!currentProfile){toastMsg('프로필을 먼저 선택해 주세요');return;}
+  if(!r||Date.now()>=deadlineMs(r.date)){toastMsg('지금은 도전할 수 없어요');return;}
+  if(gameGrantFor(r)){openProposeSheet(null,'replace');return;}
+  if(gameLeft()<=0){toastMsg('오늘 도전 횟수를 모두 썼어요');return;}
+  var cd=gameCooldown();if(cd>0){toastMsg(Math.ceil(cd/60000)+'분 뒤에 다시 도전할 수 있어요');return;}
+  startGame(r);
+}
+function startGame(round){
+  closeSheets();document.querySelectorAll('.game-ov').forEach(function(e){e.remove();});
+  var o=gameLoad(),u=gameUser(o);u.used++;gameSave(o);
+  acx();SND.start();
+  var ov=mk('div','modal-overlay game-ov');var box=mk('div','modal sheet game-box');
+  var top=mk('div','game-top');
+  var st=mk('span','game-stage','✈️ 착륙 1 / 3');
+  var snd=mk('button','game-snd',sndOn()?'🔊':'🔇');snd.type='button';
+  snd.onclick=function(){try{localStorage.setItem(SND_KEY,sndOn()?'off':'on');}catch(e){}snd.textContent=sndOn()?'🔊':'🔇';};
+  var hs=mk('span','game-hearts','');
+  top.appendChild(st);top.appendChild(snd);top.appendChild(hs);box.appendChild(top);
+  var sky=mk('div','game-sky');
+  sky.appendChild(mk('i','cloud c1','☁️'));sky.appendChild(mk('i','cloud c2','☁️'));
+  var zone=mk('div','game-zone');sky.appendChild(zone);
+  var plane=mk('div','game-plane','✈️');sky.appendChild(plane);
+  var rw=mk('div','game-runway');rw.appendChild(mk('div','game-dash',''));sky.appendChild(rw);
+  box.appendChild(sky);
+  var msg=mk('div','game-msg','초록 구간에 오면 탭!');box.appendChild(msg);
+  var tap=mk('button','sheet-go game-tap','🛬 착륙!');tap.type='button';box.appendChild(tap);
+  var quit=mk('button','sheet-close','그만하기');quit.type='button';quit.style.marginTop='8px';quit.onclick=function(){ov.remove();renderLunch();};box.appendChild(quit);
+  ov.appendChild(box);document.body.appendChild(ov);
+  var hearts=3,stage=0,phase='wait',t0=0,raf=0;
+  window._game={};
+  function drawHearts(){hs.textContent='❤️'.repeat(hearts)+'🖤'.repeat(3-hearts);}
+  function place(t){plane.style.top=(gameY(t)-GPH/2)+'px';plane.style.transform='translateX(calc(-50% + '+(Math.sin(t*7)*20)+'px)) rotate('+(14+Math.sin(t*7)*6)+'deg)';}
+  function begin(){
+    var g=GAME_STAGES[stage];
+    st.textContent='✈️ 착륙 '+(stage+1)+' / 3';
+    var y1=gameY(g.a),y2=gameY(g.b);zone.style.top=y1+'px';zone.style.height=(y2-y1)+'px';
+    msg.textContent='초록 구간에 오면 탭!';msg.className='game-msg';
+    drawHearts();place(0);phase='wait';
+    setTimeout(function(){if(!ov.isConnected)return;phase='play';t0=performance.now();window._game={stage:stage,a:g.a,b:g.b,dur:g.dur,t0:t0};raf=requestAnimationFrame(loop);},650);
+  }
+  function loop(now){
+    if(!ov.isConnected||phase!=='play')return;
+    var g=GAME_STAGES[stage],t=(now-t0)/g.dur;
+    if(t>=1){place(1);miss('지나쳤어요!');return;}
+    place(t);raf=requestAnimationFrame(loop);
+  }
+  function hit(){
+    if(phase!=='play')return;
+    var g=GAME_STAGES[stage],t=(performance.now()-t0)/g.dur;
+    if(t>=g.a&&t<=g.b){
+      phase='done';place(t);SND.ok();msg.textContent='✅ 착륙 성공!';msg.className='game-msg ok';
+      stage++;
+      if(stage>=3)setTimeout(win,700);else setTimeout(begin,900);
+    }else miss(t<g.a?'너무 일러요!':'늦었어요!');
+  }
+  function miss(why){
+    if(phase==='done')return;phase='done';hearts--;drawHearts();SND.miss();vibFail([160]);
+    msg.textContent='💥 '+why;msg.className='game-msg bad';
+    if(hearts<=0)setTimeout(over,800);else setTimeout(begin,1000);
+  }
+  function result(emoji,title,sub,btns){
+    box.innerHTML='';
+    box.appendChild(mk('div','game-big',emoji));box.appendChild(mk('div','game-rt',title));box.appendChild(mk('div','game-rs',sub));
+    btns.forEach(function(b){box.appendChild(b);});
+  }
+  function btn(label,cls,fn){var b=mk('button',cls,label);b.type='button';b.onclick=fn;return b;}
+  function win(){
+    SND.win();
+    var o2=gameLoad();o2.grant={roundId:round.id,name:currentProfile.name};gameSave(o2);
+    var pick=btn('🍽 새 메뉴 고르기','sheet-go',function(){ov.remove();openProposeSheet(null,'replace');});
+    var later=btn('나중에 고르기','sheet-close',function(){ov.remove();renderLunch();});later.style.marginTop='8px';
+    result('🛬✨','완벽한 착륙!','메뉴 변경권을 얻었어요',[pick,later]);
+  }
+  function over(){
+    SND.over();vibFail([300,100,300,100,300]);
+    var o3=gameLoad(),u3=gameUser(o3);u3.cd=Date.now()+GAME_CD;gameSave(o3);
+    var left=Math.max(0,GAME_MAX-u3.used);
+    var ok=btn('투표하러 돌아가기','sheet-close',function(){ov.remove();renderLunch();});
+    result('🌧️✈️','복행(Go-around)!','10분 뒤에 다시 도전할 수 있어요 · 오늘 남은 도전 '+left+'번',[ok]);
+  }
+  tap.onclick=hit;
+  sky.addEventListener('pointerdown',function(e){e.preventDefault();hit();});
+  begin();
+}
+async function replaceFood(d){
+  var cur=lunchRounds.find(function(r){return r.status==='open';});
+  if(!cur||Date.now()>=deadlineMs(lunchDate)){toastMsg('이미 투표가 끝났어요');return false;}
+  if(!currentProfile||!gameGrantFor(cur)){toastMsg('변경권이 없어요');return false;}
+  if(d.n===cur.restaurant){toastMsg('지금 투표 중인 메뉴예요');return false;}
+  var n=lunchRounds.reduce(function(m,r){return Math.max(m,r.round||0);},0)+1;
+  var votes={};votes[currentProfile.name]='up';
+  var obj={date:lunchDate,round:n,restaurant:d.n,place:d.place||'',grp:d.grp||'',price:d.price||0,menu:d.menu||'',link:d.link||'',
+    proposer:currentProfile.name,createdAt:Date.now(),deadline:deadlineMs(lunchDate),status:'open',votes:votes,via:'game'};
+  try{
+    if(window._fbLunch&&!lunchErr)await window._fbLunch.replace(cur.id,obj);
+    else{cur.status='replaced';obj.id='l'+Date.now().toString(36);lunchRounds.push(obj);lunchLocalSave();onLunchData();}
+  }catch(e){console.error(e);toastMsg('다른 팀원이 먼저 바꿨거나 투표가 끝났어요');return false;}
+  var o=gameLoad();o.grant=null;gameSave(o);
+  toastMsg('「'+d.n+'」으로 바꿨어요 🛬');return true;
+}
 
 </script>
 </body>
