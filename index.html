@@ -15,6 +15,7 @@
 <!-- Firebase SDK (compat) -->
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging-compat.js"></script>
 <script>
 (function() {
   try {
@@ -50,6 +51,25 @@
       update: function(id,p) { var d=Object.assign({},p); delete d.id; return db.collection('shares').doc(id).update(d); },
       remove: function(id) { return db.collection('shares').doc(id).delete(); }
     };
+    window._fbLunch = {
+      listen: function(date, cb) {
+        return db.collection('lunch-rounds').where('date','==',date).onSnapshot(
+          function(snap) { var a=[]; snap.forEach(function(d){ a.push(Object.assign({id:d.id},d.data())); }); cb(a); },
+          function(err) { console.warn('lunch error:',err); cb(null,err); }
+        );
+      },
+      add: function(p) { return db.collection('lunch-rounds').add(p); },
+      vote: function(id,name,v) { return db.collection('lunch-rounds').doc(id).update('votes.'+name,v); },
+      settle: function(id,status) {
+        var ref=db.collection('lunch-rounds').doc(id);
+        return db.runTransaction(function(tx){ return tx.get(ref).then(function(s){ if(s.exists && s.data().status==='open'){ tx.update(ref,{status:status,decidedAt:Date.now()}); } }); });
+      }
+    };
+    window._fbPush = {
+      save: function(token,data) { return db.collection('push-tokens').doc(token).set(data,{merge:true}); },
+      remove: function(token) { return db.collection('push-tokens').doc(token).delete(); }
+    };
+    try { window._fbMsg = (firebase.messaging && firebase.messaging.isSupported && firebase.messaging.isSupported()) ? firebase.messaging() : null; } catch(e) { window._fbMsg = null; }
     window._fbReady = true;
   } catch(e) { console.warn('Firebase init failed:',e); }
 })();
@@ -509,6 +529,72 @@ button:active,.chip:active,.cal-cell:active,.profile-card:active{opacity:.8}
 .sh-row:last-child{border-bottom:none}
 .sh-row b{font-size:14.5px;font-weight:800;color:var(--ink);word-break:break-word}
 .sh-row em{font-style:normal;font-size:12.5px;color:var(--g400);margin-top:2px}
+
+/* ===== 줄바꿈 정리 (모든 페이지) ===== */
+body{word-break:keep-all;overflow-wrap:break-word}
+.nav-tab,.tab-txt,.chip,.btn-map,.cal-filter-btn,.cat-btn,.loc-btn,.cal-add-btn,.cal-ics-btn,.share-write,.share-edit,.f-clear,.sheet-n,.price-badge,.cat-badge,.vote-btn,.hdr-text b,.hdr-text span,.cal-nav-btn,.cal-today-btn{white-space:nowrap}
+.share-title,.share-body,.share-meta,.sh-row b{overflow-wrap:anywhere;word-break:keep-all}
+.share-body{white-space:pre-wrap}
+#header-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:110px}
+.header-left{min-width:0}
+.hdr-text{min-width:0}
+.rest-name{overflow-wrap:anywhere;word-break:keep-all}
+.rest-actions{display:flex;gap:8px}
+.rest-actions .btn-map{flex:1;text-align:center}
+.cal-filter{display:block;margin-bottom:12px}
+.cal-fgroup{display:flex;align-items:center;gap:5px;margin-bottom:6px;overflow-x:auto;white-space:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.cal-fgroup::-webkit-scrollbar{display:none}
+.cal-flabel{flex:0 0 auto;min-width:60px;font-size:11px;font-weight:800;color:var(--gold-deep)}
+.cal-fgroup .cal-filter-btn{flex:0 0 auto;font-size:11.5px;padding:5px 9px;margin:0!important;border-radius:14px}
+
+/* ===== 점심 투표 / 알림 / 토스트 ===== */
+#bell-btn{flex:0 0 auto;width:38px;height:38px;margin:0 8px 0 auto;border-radius:50%;border:1px solid var(--g200);background:#fff;color:var(--ink);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.lunch{background:#fff;border:1px solid #eadfd9;border-radius:18px;box-shadow:var(--shadow-card);padding:16px;margin:0 0 16px;position:relative;overflow:hidden}
+.lunch::before{content:'';position:absolute;left:0;top:0;right:0;height:3px;background:linear-gradient(90deg,var(--rose),var(--gold))}
+.lunch-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 12px}
+.lunch-ttl{font-size:15px;font-weight:800;letter-spacing:-.01em;white-space:nowrap}
+.lunch-chip{font-size:12px;font-weight:800;padding:4px 10px;border-radius:12px;background:var(--rose-soft);color:var(--rose-deep);white-space:nowrap;font-variant-numeric:tabular-nums}
+.lunch-chip.ok{background:#e8f4ec;color:#2f7a4d}
+.lunch-round{font-size:11.5px;font-weight:800;letter-spacing:.04em;color:var(--gold-deep);margin-bottom:4px}
+.lunch-name{font-size:20px;font-weight:800;letter-spacing:-.02em;line-height:1.3;overflow-wrap:anywhere}
+.lunch-name.sm{font-size:16px}
+.lunch-sub{margin-top:4px;font-size:13px;color:var(--g600)}
+.lunch-menu{margin-top:3px;font-size:13px;color:var(--g400)}
+.lunch-meta{margin-top:10px;font-size:12px;color:var(--g400)}
+.gauge{display:flex;height:10px;border-radius:6px;overflow:hidden;background:var(--g100);margin:14px 0 6px}
+.gauge i{display:block;height:100%;transition:width .4s var(--ease)}
+.gauge .up{background:#7fc79a}.gauge .down{background:#e59b94}
+.gauge-txt{display:flex;justify-content:space-between;font-size:12.5px;font-weight:800}
+.g-up{color:#2f7a4d}.g-down{color:#b3433f}
+.vote-row{display:flex;gap:8px;margin-top:12px}
+.vote-btn{flex:1;padding:12px 6px;border-radius:12px;border:1px solid var(--g200);background:#fff;font-size:14.5px;font-weight:800;cursor:pointer;color:var(--ink)}
+.vote-btn.up.on{background:#e8f4ec;border-color:#7fc79a;color:#2f7a4d}
+.vote-btn.down.on{background:#fbeceb;border-color:#e59b94;color:#b3433f}
+.lunch-actions{display:flex;gap:8px;margin-top:12px}
+.lunch-actions .btn-map{flex:1;text-align:center;padding:11px 8px}
+.lunch-hist{margin-top:14px;border-top:1px solid var(--g100);padding-top:10px}
+.lunch-hist summary{cursor:pointer;font-size:12.5px;font-weight:700;color:var(--g400);list-style:none}
+.lunch-hist summary::-webkit-details-marker{display:none}
+.lunch-hrow{display:flex;flex-direction:column;padding:8px 0;border-bottom:1px solid var(--g100)}
+.lunch-hrow:last-child{border-bottom:none}
+.lunch-hrow b{font-size:13.5px;overflow-wrap:anywhere}
+.lunch-hrow em{font-style:normal;font-size:12px;color:var(--g400)}
+.lunch-pick{max-height:42vh;overflow-y:auto;margin-bottom:8px;-webkit-overflow-scrolling:touch}
+.lunch-pick .sheet-opt.sel{background:var(--rose-soft)}
+.pick-info{min-height:18px;font-size:12.5px;font-weight:700;color:var(--rose-deep);margin:0 2px 4px}
+.sw-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 14px;border-bottom:1px solid var(--g100);background:#fff}
+.sw-row:last-child{border-bottom:none}
+.sw-tx{display:flex;flex-direction:column;min-width:0}
+.sw-tx b{font-size:14.5px;font-weight:800}
+.sw-tx em{font-style:normal;font-size:12.5px;color:var(--g400);margin-top:1px}
+.sw{flex:0 0 46px;width:46px;height:28px;border-radius:14px;background:var(--g200);position:relative;border:none;cursor:pointer;padding:0;transition:background .26s var(--ease)}
+.sw::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.22);transition:transform .26s var(--ease)}
+.sw.on{background:var(--rose-deep)}
+.sw.on::after{transform:translateX(18px)}
+.sw:disabled{opacity:.4;cursor:default}
+.push-sheet .sheet-close{margin-top:12px}
+.mini-toast{position:fixed;left:50%;bottom:calc(28px + env(safe-area-inset-bottom));transform:translate(-50%,10px);max-width:86vw;padding:11px 18px;border-radius:22px;background:rgba(59,50,52,.94);color:#fff;font-size:13.5px;font-weight:700;opacity:0;transition:opacity .25s ease,transform .3s var(--ease);z-index:9999;text-align:center}
+.mini-toast.on{opacity:1;transform:translate(-50%,0)}
 </style>
 </head>
 <body>
@@ -529,6 +615,7 @@ button:active,.chip:active,.cal-cell:active,.profile-card:active{opacity:.8}
       <img src="data:image/png;base64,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" alt="트리니티항공">
       <div class="hdr-text"><b>트리니티항공</b><span>운항표준</span></div>
     </div>
+    <button id="bell-btn" type="button" aria-label="알림 설정" onclick="openPushSettings()"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 10-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 01-3.4 0"/></svg></button>
     <div id="current-profile-btn" onclick="showProfileScreen()">
       <div id="header-avatar" style="border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;flex-shrink:0"></div>
       <div id="header-name"></div>
@@ -605,6 +692,7 @@ button:active,.chip:active,.cal-cell:active,.profile-card:active{opacity:.8}
     <a class="intra-link" href="https://sonotrinitygroup.com/groupware/layout/board_BoardList.do?CLSYS=Board&amp;CLMD=user&amp;boardType=Normal&amp;CLBIZ=Board&amp;folderID=2103&amp;menuCode=BoardTway" target="_blank" rel="noopener">🏢 사내 공지 바로가기</a>
     <button class="share-write" onclick="openShareModal()">✏️ 글쓰기</button>
   </div>
+  <div id="lunch-card"></div>
   <div style="font-size:13px;color:var(--g400);margin:-4px 0 12px" id="share-count"></div>
   <div id="share-list"></div>
 
@@ -868,32 +956,30 @@ button:active,.chip:active,.cal-cell:active,.profile-card:active{opacity:.8}
 <text x="137" y="276" font-size="14" font-weight="600" fill="#6a7690" text-anchor="middle">Toilet M</text>
 <rect x="95" y="289" width="85" height="39" rx="6" fill="#eef1f6" stroke="#d9cfc9" stroke-width="1.5" />
 <text x="137" y="314" font-size="14" font-weight="600" fill="#6a7690" text-anchor="middle">Toilet W</text>
-<rect x="182" y="252" width="394" height="76" rx="6" fill="url(#hatch)" stroke="#e1d8d3" stroke-width="1.5" />
-<rect x="578" y="252" width="50" height="50" rx="6" fill="#e8eaee" stroke="#d9cfc9" stroke-width="1.5" />
-<text x="603" y="282" font-size="14" font-weight="700" fill="#6a7690" text-anchor="middle">E/V</text>
+<rect x="182" y="252" width="392" height="76" rx="6" fill="url(#hatch)" stroke="#e1d8d3" stroke-width="1.5" />
+<rect x="576" y="252" width="52" height="76" rx="6" fill="#e8eaee" stroke="#cfd3dc" stroke-width="1.5" />
+<text x="602" y="295" font-size="14" font-weight="700" fill="#6a7690" text-anchor="middle">E/V</text>
+<rect x="680" y="252" width="52" height="76" rx="6" fill="#e8eaee" stroke="#cfd3dc" stroke-width="1.5" />
+<text x="706" y="295" font-size="14" font-weight="700" fill="#6a7690" text-anchor="middle">E/V</text>
+<rect x="836" y="252" width="52" height="76" rx="6" fill="#e8eaee" stroke="#cfd3dc" stroke-width="1.5" />
+<text x="862" y="295" font-size="14" font-weight="700" fill="#6a7690" text-anchor="middle">E/V</text>
+<rect x="932" y="252" width="52" height="76" rx="6" fill="#e8eaee" stroke="#cfd3dc" stroke-width="1.5" />
+<text x="958" y="295" font-size="14" font-weight="700" fill="#6a7690" text-anchor="middle">E/V</text>
 <text x="654" y="284" font-size="13" font-weight="700" fill="#a6948f" text-anchor="middle">▲</text>
 <text x="654" y="300" font-size="14" font-weight="800" fill="#7d706d" text-anchor="middle">ENT</text>
 <text x="654" y="316" font-size="13" font-weight="700" fill="#a6948f" text-anchor="middle">▼</text>
-<rect x="680" y="252" width="50" height="76" rx="6" fill="#e8eaee" stroke="#d9cfc9" stroke-width="1.5" />
-<text x="705" y="294" font-size="14" font-weight="700" fill="#6a7690" text-anchor="middle">E/V</text>
-<rect x="732" y="252" width="102" height="26" rx="6" fill="#f6f1ee" stroke="#d9cfc9" stroke-width="1.5" />
-<text x="783" y="271" font-size="14" font-weight="600" fill="#7d706d" text-anchor="middle">창고</text>
-<rect x="732" y="280" width="50" height="48" rx="6" fill="#fbf0c9" stroke="#ecd98c" stroke-width="1.5" />
-<text x="757" y="300" font-size="10.5" font-weight="700" fill="#6b5a1c" text-anchor="middle">프로젝트룸</text>
-<text x="757" y="316" font-size="12" font-weight="800" fill="#6b5a1c" text-anchor="middle">03</text>
-<rect x="784" y="280" width="50" height="48" rx="6" fill="#fbf0c9" stroke="#ecd98c" stroke-width="1.5" />
-<text x="809" y="300" font-size="10.5" font-weight="700" fill="#6b5a1c" text-anchor="middle">프로젝트룸</text>
-<text x="809" y="316" font-size="12" font-weight="800" fill="#6b5a1c" text-anchor="middle">04</text>
-<rect x="836" y="252" width="48" height="26" rx="6" fill="url(#hatch)" stroke="#e1d8d3" stroke-width="1.5" />
-<rect x="836" y="280" width="48" height="48" rx="6" fill="#e8eaee" stroke="#d9cfc9" stroke-width="1.5" />
-<text x="860" y="309" font-size="14" font-weight="700" fill="#6a7690" text-anchor="middle">E/V</text>
+<rect x="734" y="252" width="100" height="26" rx="6" fill="#f6f1ee" stroke="#d9cfc9" stroke-width="1.5" />
+<text x="784" y="271" font-size="14" font-weight="600" fill="#7d706d" text-anchor="middle">창고</text>
+<rect x="734" y="280" width="48" height="48" rx="6" fill="#fbf0c9" stroke="#ecd98c" stroke-width="1.5" />
+<text x="758" y="300" font-size="9.5" font-weight="700" fill="#6b5a1c" text-anchor="middle">프로젝트룸</text>
+<text x="758" y="316" font-size="12" font-weight="800" fill="#6b5a1c" text-anchor="middle">03</text>
+<rect x="786" y="280" width="48" height="48" rx="6" fill="#fbf0c9" stroke="#ecd98c" stroke-width="1.5" />
+<text x="810" y="300" font-size="9.5" font-weight="700" fill="#6b5a1c" text-anchor="middle">프로젝트룸</text>
+<text x="810" y="316" font-size="12" font-weight="800" fill="#6b5a1c" text-anchor="middle">04</text>
 <text x="910" y="284" font-size="13" font-weight="700" fill="#a6948f" text-anchor="middle">▲</text>
 <text x="910" y="300" font-size="14" font-weight="800" fill="#7d706d" text-anchor="middle">ENT</text>
 <text x="910" y="316" font-size="13" font-weight="700" fill="#a6948f" text-anchor="middle">▼</text>
-<rect x="938" y="252" width="50" height="26" rx="6" fill="url(#hatch)" stroke="#e1d8d3" stroke-width="1.5" />
-<rect x="938" y="280" width="50" height="48" rx="6" fill="#e8eaee" stroke="#d9cfc9" stroke-width="1.5" />
-<text x="963" y="309" font-size="14" font-weight="700" fill="#6a7690" text-anchor="middle">E/V</text>
-<rect x="990" y="252" width="392" height="76" rx="6" fill="url(#hatch)" stroke="#e1d8d3" stroke-width="1.5" />
+<rect x="988" y="252" width="394" height="76" rx="6" fill="url(#hatch)" stroke="#e1d8d3" stroke-width="1.5" />
 <rect x="1384" y="252" width="86" height="37" rx="6" fill="#eef1f6" stroke="#d9cfc9" stroke-width="1.5" />
 <text x="1427" y="276" font-size="14" font-weight="600" fill="#6a7690" text-anchor="middle">Toilet M</text>
 <rect x="1384" y="289" width="86" height="39" rx="6" fill="#eef1f6" stroke="#d9cfc9" stroke-width="1.5" />
@@ -1058,13 +1144,6 @@ function clearFilters(){
 }
 function naverQuery(d){return d.n.replace(/\s*\(.*?\)\s*/g,' ').trim()+' 마곡';}
 function openNaverWeb(d){window.open(d.link||('https://map.naver.com/p/search/'+encodeURIComponent(naverQuery(d))),'_blank');}
-function openNaverApp(d){
-  if(d.link){window.location.href=d.link;return;}
-  var q=encodeURIComponent(naverQuery(d));
-  var t=Date.now();
-  window.location.href='nmap://search?query='+q+'&appname=kr.trinity.ops';
-  setTimeout(function(){if(!document.hidden&&Date.now()-t<2500)openNaverWeb(d);},1200);
-}
 function filteredFood(){
   var q=document.getElementById('rest-search').value.toLowerCase().trim();
   return FOOD.filter(function(d){
@@ -1091,9 +1170,10 @@ function renderRest(){try{
     if(d.menu)card.appendChild(mk('div','menu-line','🍽 '+(/^[\d,\s]+$/.test(d.menu)?d.menu.trim()+'원':d.menu)));
     card.appendChild(mk('div','addr-line',d.addr));
     var act=mk('div','rest-actions');
-    var b1=mk('button','btn-map','네이버 지도 열기');b1.onclick=function(){openNaverWeb(d);};
-    var b2=mk('button','btn-map sub','앱');b2.title='네이버 지도 앱으로 열기';b2.onclick=function(){openNaverApp(d);};
-    act.appendChild(b1);act.appendChild(b2);card.appendChild(act);
+    var b1=mk('button','btn-map','네이버 지도 열기');b1.type='button';b1.onclick=function(){openNaverWeb(d);};
+    act.appendChild(b1);
+    if(typeof openProposeSheet==='function'){var b2=mk('button','btn-map sub','🍽 점심 제안');b2.type='button';b2.onclick=function(){openProposeSheet(d);};act.appendChild(b2);}
+    card.appendChild(act);
     grid.appendChild(card);
   });
   updateSaveProg();
@@ -1124,8 +1204,8 @@ const MEMBERS_CAL=[
   {name:'김영현EM', color:'#8fc1f5'},
   {name:'조재하EM', color:'#f9b97a'},
   {name:'김성아M',  color:'#f6e27a'},
-  {name:'신호윤M',  color:'#f49c8c'},
-  {name:'박근우M',  color:'#7fd0d6'},
+  {name:'신호윤M',  color:'#e07979'},
+  {name:'박근우M',  color:'#4db6c4'},
   {name:'박소은M',  color:'#f4a6cf'},
   {name:'박서현M',  color:'#b5e07a'},
   {name:'장원일EM', color:'#7fd9a8'},
@@ -1258,15 +1338,12 @@ function renderCalFilter(){try{
     else realMembers.forEach(function(m){activeMembers.add(m.name);});
     renderCalFilter();renderCal();
   };
-  bar.appendChild(allB);
-
   var groups=GROUPS;
   groups.forEach(function(g){
-    // 그룹 라벨
-    var lbl=document.createElement('span');
-    lbl.style.cssText='font-size:12px;font-weight:800;color:var(--gold-deep);align-self:center;padding:0 2px 0 6px;white-space:nowrap';
-    lbl.textContent=g.short+':';
-    bar.appendChild(lbl);
+    var row=document.createElement('div');row.className='cal-fgroup';
+    var lbl=document.createElement('span');lbl.className='cal-flabel';
+    lbl.textContent=g.short;
+    row.appendChild(lbl);
 
     g.members.forEach(function(name){
       var m=MEMBERS_CAL.find(function(x){return x.name===name;});
@@ -1281,8 +1358,10 @@ function renderCalFilter(){try{
         else activeMembers.add(m.name);
         renderCalFilter();renderCal();
       };
-      bar.appendChild(btn);
+      row.appendChild(btn);
     });
+    if(g===groups[groups.length-1])row.appendChild(allB);
+    bar.appendChild(row);
   });
   }catch(e){console.error('renderCalFilter:',e);}
 }
@@ -1637,6 +1716,7 @@ function _appInit(){
   try{renderRest();}catch(e){console.error('renderRest:',e);}
   try{profileInit();}catch(e){console.error('profileInit:',e);showProfileScreen();}
   try{shareInit();}catch(e){console.error('shareInit:',e);}
+  try{lunchInit();}catch(e){console.error('lunchInit:',e);}
   try{moveNavInd(document.querySelector('.nav-tab.active'));}catch(e){}
   // 알림 체크 (프로필 로드 후)
   setTimeout(checkNotifications, 800);
@@ -1667,7 +1747,7 @@ function dlPDF(key) {
 
 
 // ========== 알림 시스템 ==========
-const APP_VERSION = '2026.12.29.v5'; // 업데이트 시 이 값을 변경
+const APP_VERSION = '2026.12.29.v8'; // 업데이트 시 이 값을 변경
 const VERSION_KEY = 'trinity-app-version';
 const NOTIF_KEY   = 'trinity-notif-shown'; // 오늘 알림 이미 보여줬는지
 
@@ -1844,6 +1924,7 @@ function renderShares(){try{
     head.appendChild(mk('div','share-title',p.title));
     var mine=currentProfile&&p.author===currentProfile.name;
     if(mine){var eb=mk('button','share-edit','수정');eb.onclick=function(){openShareModal(p.id);};head.appendChild(eb);}
+    var shb=mk('button','share-edit','공유');shb.type='button';shb.onclick=function(){shareOut('[공유사항] '+p.title,(p.body||'').slice(0,300)+'\n- '+(p.author||'익명'));};head.appendChild(shb);
     card.appendChild(head);
     card.appendChild(mk('div','share-meta',(p.author||'익명')+' · '+fmtShareDate(p.createdAt)));
     if(p.body)card.appendChild(mk('div','share-body',p.body));
@@ -2041,6 +2122,354 @@ function showShareAlert(un){
 }
 var _applyProfile0=applyProfile;
 applyProfile=function(m){_applyProfile0(m);setTimeout(function(){try{checkShareAlerts();updateShareBadge();}catch(e){}},300);};
+
+// ========== 공통 유틸: 토스트 / 공유 ==========
+function toastMsg(msg){
+  document.querySelectorAll('.mini-toast').forEach(function(e){e.remove();});
+  var el=mk('div','mini-toast',msg);document.body.appendChild(el);
+  requestAnimationFrame(function(){el.classList.add('on');});
+  setTimeout(function(){el.classList.remove('on');setTimeout(function(){el.remove();},300);},2600);
+}
+function appUrl(){return location.origin+location.pathname.replace(/index\.html$/,'');}
+function shareOut(title,text){
+  var url=appUrl();
+  if(navigator.share){navigator.share({title:title,text:text,url:url}).catch(function(){});return;}
+  var all=title+'\n'+text+'\n'+url;
+  try{navigator.clipboard.writeText(all).then(function(){toastMsg('복사했어요. 카카오톡에 붙여넣어 주세요');},function(){toastMsg('공유를 지원하지 않는 브라우저예요');});}
+  catch(e){toastMsg('공유를 지원하지 않는 브라우저예요');}
+}
+function gotoPage(name){
+  var idx={calendar:0,restaurant:1,share:2,instructor:3}[name];if(idx===undefined)return;
+  showPage(name,document.querySelectorAll('.nav-tab')[idx]);
+}
+
+// ========== 점심 투표 ==========
+const DEADLINE_H=11;            // 한국시간 11:00 고정 마감
+const VAPID_KEY='';             // Firebase 콘솔 > 프로젝트 설정 > 클라우드 메시징 > 웹 푸시 인증서(공개키)
+const LUNCH_KEY='trinity-lunch-v1',LUNCH_SEEN='trinity-lunch-seen-v1';
+var lunchRounds=[],lunchDate='',lunchUnsub=null,lunchLoaded=false,lunchErr=false,_tk=0;
+function kstDate(){return new Date(Date.now()+9*3600*1000).toISOString().slice(0,10);}
+function deadlineMs(date){var p=date.split('-');return Date.UTC(+p[0],+p[1]-1,+p[2],DEADLINE_H-9,0,0);}
+function tally(r){var up=0,down=0,v=r.votes||{};Object.keys(v).forEach(function(k){if(v[k]==='up')up++;else if(v[k]==='down')down++;});return {up:up,down:down};}
+function teamSize(){return MEMBERS_CAL.length;}
+function needMajority(){return Math.floor(teamSize()/2)+1;}
+function decideRound(r){
+  var t=tally(r),n=teamSize();
+  if(t.up*2>n)return 'selected';
+  if(t.down*2>n)return 'rejected';
+  if(Date.now()>=deadlineMs(r.date))return t.up>=t.down?'selected':'rejected';
+  return null;
+}
+function fmtCount(ms){
+  if(ms<=0)return '마감';
+  var s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),sec=s%60;
+  if(h>0)return h+'시간 '+m+'분';
+  return String(m).padStart(2,'0')+':'+String(sec).padStart(2,'0');
+}
+function lunchLocalLoad(){
+  try{var o=JSON.parse(localStorage.getItem(LUNCH_KEY)||'{}');lunchRounds=(o.date===lunchDate&&o.rounds)?o.rounds:[];}catch(e){lunchRounds=[];}
+}
+function lunchLocalSave(){try{localStorage.setItem(LUNCH_KEY,JSON.stringify({date:lunchDate,rounds:lunchRounds}));}catch(e){}}
+function lunchListen(){
+  if(lunchUnsub){try{lunchUnsub();}catch(e){}lunchUnsub=null;}
+  lunchDate=kstDate();lunchLoaded=false;
+  if(!window._fbLunch||lunchErr){lunchLocalLoad();lunchLoaded=true;onLunchData();return;}
+  lunchUnsub=window._fbLunch.listen(lunchDate,function(arr,err){
+    if(arr===null){lunchErr=true;lunchLocalLoad();}else{lunchErr=false;lunchRounds=arr;}
+    lunchLoaded=true;onLunchData();
+  });
+}
+function lunchInit(){
+  lunchDate=kstDate();renderLunch();
+  var tries=0;
+  var poll=setInterval(function(){
+    tries++;
+    if(window._fbLunch){clearInterval(poll);lunchListen();}
+    else if(tries>=12){clearInterval(poll);lunchErr=true;lunchListen();}
+  },500);
+  setInterval(lunchTick,1000);
+}
+function lunchTick(){
+  _tk++;
+  if(_tk%20===0&&kstDate()!==lunchDate){lunchListen();return;}
+  var open=lunchRounds.find(function(r){return r.status==='open';});
+  if(!open)return;
+  var el=document.getElementById('lunch-count');
+  if(el)el.textContent=fmtCount(deadlineMs(open.date)-Date.now());
+  if(_tk%3===0)settleCheck();
+}
+function onLunchData(){settleCheck();renderLunch();try{lunchAlerts();}catch(e){console.error(e);}}
+function settleCheck(){
+  var changed=false;
+  lunchRounds.forEach(function(r){
+    if(r.status!=='open'||r._settling)return;
+    var d=decideRound(r);if(!d)return;
+    r._settling=true;r.status=d;changed=true;
+    if(window._fbLunch&&!lunchErr)window._fbLunch.settle(r.id,d).catch(function(e){console.warn('settle',e);});
+    else lunchLocalSave();
+  });
+  if(changed)renderLunch();
+}
+function myVote(r){return (currentProfile&&r.votes&&r.votes[currentProfile.name])||'';}
+async function castVote(r,v){
+  if(!currentProfile){toastMsg('프로필을 먼저 선택해 주세요');return;}
+  if(r.status!=='open'||Date.now()>=deadlineMs(r.date)){toastMsg('투표가 마감됐어요');settleCheck();return;}
+  if(myVote(r)===v)return;
+  r.votes=r.votes||{};r.votes[currentProfile.name]=v;
+  try{
+    if(window._fbLunch&&!lunchErr)await window._fbLunch.vote(r.id,currentProfile.name,v);else lunchLocalSave();
+  }catch(e){console.error(e);toastMsg('투표를 저장하지 못했어요');}
+  settleCheck();renderLunch();
+}
+function sortedRounds(){return lunchRounds.slice().sort(function(a,b){return (a.round||0)-(b.round||0);});}
+function proposeBlock(){
+  if(!currentProfile)return '프로필을 먼저 선택해 주세요';
+  if(lunchRounds.some(function(r){return r.status==='selected';}))return '오늘의 점심은 이미 정해졌어요';
+  if(Date.now()>=deadlineMs(lunchDate))return '오늘 투표는 11:00에 마감됐어요';
+  if(lunchRounds.some(function(r){return r.status==='open';}))return '진행 중인 투표를 먼저 마쳐 주세요';
+  var rs=sortedRounds(),last=rs[rs.length-1];
+  if(last&&last.proposer===currentProfile.name)return '연속으로 제안할 수 없어요. 다른 팀원이 제안할 차례예요';
+  return '';
+}
+async function proposeFood(d){
+  var why=proposeBlock();if(why){toastMsg(why);return false;}
+  var n=lunchRounds.reduce(function(m,r){return Math.max(m,r.round||0);},0)+1;
+  var votes={};votes[currentProfile.name]='up';
+  var obj={date:lunchDate,round:n,restaurant:d.n,place:d.place||'',grp:d.grp||'',price:d.price||0,menu:d.menu||'',link:d.link||'',
+    proposer:currentProfile.name,createdAt:Date.now(),deadline:deadlineMs(lunchDate),status:'open',votes:votes};
+  try{
+    if(window._fbLunch&&!lunchErr){await window._fbLunch.add(obj);}
+    else{obj.id='l'+Date.now().toString(36);lunchRounds.push(obj);lunchLocalSave();onLunchData();}
+  }catch(e){console.error(e);toastMsg('제안을 저장하지 못했어요');return false;}
+  toastMsg('「'+d.n+'」을 제안했어요');
+  return true;
+}
+function closeSheets(){document.querySelectorAll('.lunch-sheet').forEach(function(e){e.remove();});}
+function openProposeSheet(pre){
+  var why=proposeBlock();if(why){toastMsg(why);return;}
+  closeSheets();
+  var ov=mk('div','modal-overlay lunch-sheet');var box=mk('div','modal sheet');
+  var head=mk('div','sheet-head');
+  head.appendChild(mk('div','sheet-title','점심 메뉴 제안'));
+  box.appendChild(head);
+  var sel=pre||null;
+  var rejected=lunchRounds.filter(function(r){return r.status==='rejected';}).map(function(r){return r.restaurant;});
+  var go=mk('button','sheet-go','제안하기');go.type='button';go.style.marginTop='0';
+  var info=mk('div','pick-info');info.style.display='none';
+  function updGo(){go.disabled=!sel;go.style.opacity=sel?1:.45;info.textContent='';}
+  var list=mk('div','sheet-list lunch-pick');
+  function draw(q){
+    list.innerHTML='';q=(q||'').toLowerCase().trim();
+    var items=FOOD.filter(function(d){return !q||d.n.toLowerCase().includes(q)||d.menu.toLowerCase().includes(q)||d.place.toLowerCase().includes(q)||d.cat.toLowerCase().includes(q);}).slice(0,60);
+    if(!items.length)list.appendChild(mk('div','sheet-foot','검색 결과가 없어요'));
+    items.forEach(function(d){
+      var bad=rejected.indexOf(d.n)>=0;
+      var b=mk('button','sheet-opt'+(sel&&sel.n===d.n?' sel':''));b.type='button';b.disabled=bad;
+      var tx=mk('span','sheet-tx');tx.appendChild(mk('b','',d.n));
+      var rm=repMenu(d.menu);
+      tx.appendChild(mk('em','',d.place+(rm?' · '+rm:'')));
+      b.appendChild(tx);b.appendChild(mk('span','sheet-n',bad?'부결':(sel&&sel.n===d.n?'✓':'')));
+      b.onclick=function(){sel=d;draw(q);updGo();};
+      list.appendChild(b);
+    });
+  }
+  var inp=mk('input','modal-input');inp.placeholder='식당명, 메뉴, 위치로 검색';inp.style.marginBottom='10px';
+  inp.oninput=function(){draw(inp.value);};
+  box.appendChild(inp);box.appendChild(list);box.appendChild(info);
+  var btns=mk('div','sheet-btns');
+  var cancel=mk('button','sheet-close','취소');cancel.type='button';cancel.style.marginTop='0';cancel.onclick=closeSheets;
+  go.onclick=async function(){if(!sel)return;go.disabled=true;var ok=await proposeFood(sel);if(ok){closeSheets();gotoPage('share');}else go.disabled=false;};
+  btns.appendChild(cancel);btns.appendChild(go);box.appendChild(btns);
+  ov.appendChild(box);ov.onclick=function(e){if(e.target===ov)closeSheets();};
+  document.body.appendChild(ov);
+  draw('');updGo();
+  if(pre){setTimeout(function(){var s=list.querySelector('.sel');if(s)s.scrollIntoView({block:'center'});},50);}
+}
+function repMenu(m){
+  if(!m||/^[\d,\s]+$/.test(m))return '';
+  return m.split('/')[0].replace(/[\d,]+\s*원?\s*$/,'').trim();
+}
+function lunchInfoBlock(parent,r){
+  parent.appendChild(mk('div','lunch-name',r.restaurant));
+  var sub=[r.place,repMenu(r.menu)].filter(Boolean).join(' · ');
+  if(sub)parent.appendChild(mk('div','lunch-sub',sub));
+}
+function openLunchMap(r){openNaverWeb({n:r.restaurant,place:r.place,addr:'',link:r.link});}
+function renderLunch(){try{
+  var box=document.getElementById('lunch-card');if(!box)return;box.innerHTML='';
+  var rounds=sortedRounds();
+  var sel=rounds.find(function(r){return r.status==='selected';});
+  var open=rounds.find(function(r){return r.status==='open';});
+  var past=Date.now()>=deadlineMs(lunchDate||kstDate());
+  var card=mk('div','lunch');
+  var top=mk('div','lunch-top');top.appendChild(mk('div','lunch-ttl','🍽 오늘의 점심'));
+  if(sel){top.appendChild(mk('span','lunch-chip ok','선정'));}
+  else if(open){var c=mk('span','lunch-chip');c.appendChild(document.createTextNode('마감 '));var s=mk('span','','');s.id='lunch-count';s.textContent=fmtCount(deadlineMs(open.date)-Date.now());c.appendChild(s);top.appendChild(c);}
+  else top.appendChild(mk('span','lunch-chip',past?'마감':'11:00 마감'));
+  card.appendChild(top);
+  if(!lunchLoaded){card.appendChild(mk('div','lunch-sub','불러오는 중...'));}
+  else if(sel){
+    lunchInfoBlock(card,sel);
+    var t=tally(sel);
+    card.appendChild(mk('div','lunch-meta','찬성 '+t.up+' · 반대 '+t.down+' · 제안 '+(sel.proposer||'')));
+    var act=mk('div','lunch-actions');
+    var m=mk('button','btn-map','네이버 지도 열기');m.type='button';m.onclick=function(){openLunchMap(sel);};
+    var sh=mk('button','btn-map sub','💬 카카오톡 공유');sh.type='button';
+    sh.onclick=function(){shareOut('오늘의 점심 🍽','오늘의 점심은 '+sel.restaurant+(sel.place?' ('+sel.place+')':'')+' 으로 정해졌어요!');};
+    act.appendChild(m);act.appendChild(sh);card.appendChild(act);
+  }else if(open){
+    card.appendChild(mk('div','lunch-round','ROUND '+(open.round||1)+' · 제안 '+open.proposer));
+    lunchInfoBlock(card,open);
+    var tl=tally(open),tot=tl.up+tl.down;
+    var g=mk('div','gauge');
+    var u=mk('i','up');u.style.width=(tot?tl.up/tot*100:0)+'%';var dn=mk('i','down');dn.style.width=(tot?tl.down/tot*100:0)+'%';
+    g.appendChild(u);g.appendChild(dn);card.appendChild(g);
+    var gt=mk('div','gauge-txt');gt.appendChild(mk('span','g-up','👍 찬성 '+tl.up));gt.appendChild(mk('span','g-down','반대 '+tl.down+' 👎'));card.appendChild(gt);
+    var vr=mk('div','vote-row');var mv=myVote(open);
+    var bu=mk('button','vote-btn up'+(mv==='up'?' on':''),'👍 찬성');bu.type='button';bu.onclick=function(){castVote(open,'up');};
+    var bd=mk('button','vote-btn down'+(mv==='down'?' on':''),'👎 반대');bd.type='button';bd.onclick=function(){castVote(open,'down');};
+    vr.appendChild(bu);vr.appendChild(bd);card.appendChild(vr);
+    card.appendChild(mk('div','lunch-meta','과반수 찬성 시 확정 (찬반 동수 시에도 확정)'));
+    var act2=mk('div','lunch-actions');
+    var sh2=mk('button','btn-map sub','💬 카카오톡으로 투표 요청');sh2.type='button';
+    sh2.onclick=function(){shareOut('점심 투표 🍽',open.proposer+'님이 「'+open.restaurant+'」을 제안했어요. 11:00까지 투표해 주세요!');};
+    act2.appendChild(sh2);card.appendChild(act2);
+  }else{
+    var last=rounds[rounds.length-1];
+    if(past){card.appendChild(mk('div','lunch-name sm',rounds.length?'오늘은 선정된 메뉴가 없어요':'오늘 투표가 마감됐어요'));}
+    else{
+      card.appendChild(mk('div','lunch-name sm',last?'「'+last.restaurant+'」이 부결됐어요':'아직 제안된 메뉴가 없어요'));
+      card.appendChild(mk('div','lunch-sub',last?'다른 메뉴를 제안해 주세요':'먼저 메뉴를 던져 보세요! 11:00까지 투표할 수 있어요'));
+      var act3=mk('div','lunch-actions');
+      var pb=mk('button','btn-map','🍽 메뉴 제안하기');pb.type='button';pb.onclick=function(){openProposeSheet();};
+      act3.appendChild(pb);card.appendChild(act3);
+    }
+  }
+  if(rounds.length>1||(rounds.length===1&&!sel&&!open)){
+    var det=mk('details','lunch-hist');det.appendChild(mk('summary','','오늘의 투표 기록 '+rounds.length+'건'));
+    rounds.forEach(function(r){
+      var t2=tally(r),st=r.status==='selected'?'선정':(r.status==='rejected'?'부결':'진행');
+      var row=mk('div','lunch-hrow');row.appendChild(mk('b','','R'+(r.round||'')+' '+r.restaurant));
+      row.appendChild(mk('em','',st+' · 찬성 '+t2.up+' · 반대 '+t2.down));det.appendChild(row);
+    });
+    card.appendChild(det);
+  }
+  box.appendChild(card);
+  }catch(e){console.error('renderLunch:',e);}
+}
+// 점심 알림 팝업 (앱 열었을 때 / 실시간)
+function lunchSeen(){try{return JSON.parse(localStorage.getItem(LUNCH_SEEN)||'{}');}catch(e){return {};}}
+function markLunchSeen(k){var s=lunchSeen();s[k]=1;var ks=Object.keys(s);if(ks.length>60)delete s[ks[0]];try{localStorage.setItem(LUNCH_SEEN,JSON.stringify(s));}catch(e){}}
+function lunchAlerts(){
+  if(!lunchLoaded||!currentProfile)return;
+  var me=currentProfile.name,seen=lunchSeen();
+  var onShare=document.getElementById('page-share')&&document.getElementById('page-share').classList.contains('active');
+  sortedRounds().forEach(function(r){
+    var ko=r.id+'o',ks=r.id+'s';
+    if(r.status==='open'&&r.proposer!==me&&!myVote(r)&&!seen[ko]){
+      markLunchSeen(ko);if(!onShare)queuePopup(function(){buzz();showLunchVoteAlert(r);});
+    }
+    if(r.status==='selected'&&!seen[ks]){
+      markLunchSeen(ks);if(!onShare)queuePopup(function(){buzz();showLunchResultAlert(r);});
+    }
+  });
+}
+function queuePopup(fn){
+  var tries=0;
+  (function go(){
+    if((document.querySelector('.notif-overlay,.sh-alert,.lunch-alert'))&&tries++<60){setTimeout(go,700);return;}
+    fn();
+  })();
+}
+function lunchAlertShell(title,desc){
+  document.querySelectorAll('.lunch-alert').forEach(function(e){e.remove();});
+  var ov=mk('div','modal-overlay lunch-alert');var box=mk('div','modal sheet');
+  var head=mk('div','sheet-head');head.appendChild(mk('div','sheet-title',title));if(desc)head.appendChild(mk('div','sheet-desc',desc));box.appendChild(head);
+  ov.appendChild(box);ov.onclick=function(e){if(e.target===ov)ov.remove();};document.body.appendChild(ov);
+  return {ov:ov,box:box};
+}
+function showLunchVoteAlert(r){
+  var s=lunchAlertShell('점심 투표가 열렸어요','「'+r.restaurant+'」 · '+r.proposer+'님 제안');
+  var vr=mk('div','vote-row');vr.style.marginTop='0';
+  var bu=mk('button','vote-btn up','👍 찬성');bu.type='button';bu.onclick=function(){castVote(r,'up');s.ov.remove();};
+  var bd=mk('button','vote-btn down','👎 반대');bd.type='button';bd.onclick=function(){castVote(r,'down');s.ov.remove();};
+  vr.appendChild(bu);vr.appendChild(bd);s.box.appendChild(vr);
+  var c=mk('button','sheet-close','나중에');c.type='button';c.onclick=function(){s.ov.remove();};s.box.appendChild(c);
+}
+function showLunchResultAlert(r){
+  var s=lunchAlertShell('🎉 오늘의 점심이 정해졌어요','「'+r.restaurant+'」'+(r.place?'\n'+r.place:''));
+  var btns=mk('div','sheet-btns');
+  var c=mk('button','sheet-close','닫기');c.type='button';c.onclick=function(){s.ov.remove();};
+  var g=mk('button','sheet-go','확인하기');g.type='button';g.onclick=function(){s.ov.remove();gotoPage('share');};
+  btns.appendChild(c);btns.appendChild(g);s.box.appendChild(btns);
+}
+
+// ========== 푸시 알림 설정 ==========
+const PUSH_KEY='trinity-push-v1';
+function pushState(){try{return JSON.parse(localStorage.getItem(PUSH_KEY)||'{}');}catch(e){return {};}}
+function pushSave(o){try{localStorage.setItem(PUSH_KEY,JSON.stringify(o));}catch(e){}}
+function isIOS(){return /iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);}
+function isStandalone(){return window.navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);}
+function pushSupported(){return !!(window._fbMsg&&('Notification' in window)&&('serviceWorker' in navigator));}
+async function pushWrite(){
+  var st=pushState();if(!st.token||!window._fbPush)return;
+  try{await window._fbPush.save(st.token,{token:st.token,member:currentProfile?currentProfile.name:'',prefs:st.prefs||{share:true,lunch:true},platform:isIOS()?'ios':'other',updatedAt:Date.now()});}catch(e){console.warn('push save',e);}
+}
+async function enablePush(){
+  if(!VAPID_KEY){toastMsg('알림 설정이 아직 준비되지 않았어요');return false;}
+  if(isIOS()&&!isStandalone()){toastMsg('홈 화면에 추가한 앱에서 켤 수 있어요');return false;}
+  if(!pushSupported()){toastMsg('이 기기에서는 알림을 지원하지 않아요');return false;}
+  try{
+    var perm=await Notification.requestPermission();
+    if(perm!=='granted'){toastMsg('폰 설정에서 알림을 허용해 주세요');return false;}
+    var reg=await navigator.serviceWorker.ready;
+    var token=await window._fbMsg.getToken({vapidKey:VAPID_KEY,serviceWorkerRegistration:reg});
+    if(!token){toastMsg('알림 등록에 실패했어요');return false;}
+    var st=pushState();st.token=token;st.prefs=st.prefs||{share:true,lunch:true};pushSave(st);
+    await pushWrite();return true;
+  }catch(e){console.error(e);toastMsg('알림 등록에 실패했어요');return false;}
+}
+async function disablePush(){
+  var st=pushState();
+  try{if(st.token&&window._fbPush)await window._fbPush.remove(st.token);}catch(e){}
+  try{if(window._fbMsg)await window._fbMsg.deleteToken();}catch(e){}
+  pushSave({prefs:st.prefs||{share:true,lunch:true}});
+}
+function openPushSettings(){
+  document.querySelectorAll('.modal-overlay').forEach(function(e){e.remove();});
+  var ov=mk('div','modal-overlay push-sheet');var box=mk('div','modal sheet');
+  function draw(){
+    box.innerHTML='';
+    var st=pushState(),on=!!st.token&&('Notification' in window)&&Notification.permission==='granted';
+    var head=mk('div','sheet-head');head.appendChild(mk('div','sheet-title','알림 설정'));
+    var desc=!VAPID_KEY?'알림 기능을 준비하고 있어요.':(isIOS()&&!isStandalone()?'아이폰은 홈 화면에 추가한 앱에서만 켤 수 있어요.':'앱을 닫아도 폰으로 알림이 와요.');
+    head.appendChild(mk('div','sheet-desc',desc));box.appendChild(head);
+    var list=mk('div','sheet-list');
+    function row(label,sub,isOn,disabled,fn){
+      var r=mk('div','sw-row');var tx=mk('div','sw-tx');tx.appendChild(mk('b','',label));if(sub)tx.appendChild(mk('em','',sub));r.appendChild(tx);
+      var sw=mk('button','sw'+(isOn?' on':''));sw.type='button';sw.setAttribute('role','switch');sw.setAttribute('aria-checked',isOn?'true':'false');sw.disabled=!!disabled;
+      sw.onclick=async function(){await fn(!isOn);draw();};r.appendChild(sw);list.appendChild(r);
+    }
+    row('알림 받기','이 기기에서 알림을 켜요',on,!VAPID_KEY,async function(v){if(v)await enablePush();else await disablePush();});
+    var prefs=st.prefs||{share:true,lunch:true};
+    row('새 공유사항','팀원이 글을 올렸을 때',on&&prefs.share!==false,!on,async function(v){var s=pushState();s.prefs=Object.assign({share:true,lunch:true},s.prefs,{share:v});pushSave(s);await pushWrite();});
+    row('점심 투표','투표 시작과 결과',on&&prefs.lunch!==false,!on,async function(v){var s=pushState();s.prefs=Object.assign({share:true,lunch:true},s.prefs,{lunch:v});pushSave(s);await pushWrite();});
+    box.appendChild(list);
+    var sh=mk('button','sheet-close','💬 앱 링크 카카오톡으로 공유');sh.type='button';sh.onclick=function(){shareOut('트리니티항공 운항표준 앱','팀 앱 설치 링크예요. 홈 화면에 추가해서 쓰세요.');};box.appendChild(sh);
+    var c=mk('button','sheet-close','닫기');c.type='button';c.style.marginTop='8px';c.onclick=function(){ov.remove();};box.appendChild(c);
+  }
+  draw();ov.appendChild(box);ov.onclick=function(e){if(e.target===ov)ov.remove();};document.body.appendChild(ov);
+}
+// 포그라운드 메시지 / 알림 탭 이동
+(function(){
+  try{if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',function(e){if(e.data&&e.data.goto)gotoPage(e.data.goto);});}catch(e){}
+  window.addEventListener('load',function(){
+    var h=(location.hash||'').replace('#','');if(h==='share'||h==='lunch')setTimeout(function(){gotoPage('share');},400);
+    setTimeout(function(){try{pushWrite();}catch(e){}},2500);
+  });
+})();
+var _applyProfile1=applyProfile;
+applyProfile=function(m){_applyProfile1(m);setTimeout(function(){try{renderLunch();lunchAlerts();pushWrite();}catch(e){}},350);};
 
 </script>
 </body>
