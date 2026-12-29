@@ -1787,7 +1787,7 @@ function dlPDF(key) {
 
 
 // ========== 알림 시스템 ==========
-const APP_VERSION = '2026.12.29.v11'; // 업데이트 시 이 값을 변경
+const APP_VERSION = '2026.12.29.v12'; // 업데이트 시 이 값을 변경
 const VERSION_KEY = 'trinity-app-version';
 const NOTIF_KEY   = 'trinity-notif-shown'; // 오늘 알림 이미 보여줬는지
 
@@ -2185,7 +2185,7 @@ function gotoPage(name){
 
 // ========== 점심 투표 ==========
 const DEADLINE_H=11;            // 한국시간 11:00 고정 마감
-const VAPID_KEY='';             // Firebase 콘솔 > 프로젝트 설정 > 클라우드 메시징 > 웹 푸시 인증서(공개키)
+const VAPID_KEY='BEIgXegss-6g5OM3pimOk2MtNIOVNQqOAzgJLsLmtK7SNcfU0ksfwpkm14s8PXNtbpoOe_oH5SB6q6d-SwAKxsE';             // Firebase 콘솔 > 프로젝트 설정 > 클라우드 메시징 > 웹 푸시 인증서(공개키)
 const LUNCH_KEY='trinity-lunch-v1',LUNCH_SEEN='trinity-lunch-seen-v1';
 var lunchRounds=[],lunchDate='',lunchUnsub=null,lunchLoaded=false,lunchErr=false,_tk=0;
 function kstDate(){return new Date(Date.now()+9*3600*1000).toISOString().slice(0,10);}
