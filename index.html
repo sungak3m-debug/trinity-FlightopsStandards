@@ -1,0 +1,2047 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>트리니티항공 운항표준</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#ffffff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="운항표준">
+<link rel="apple-touch-icon" href="icon-192.png">
+
+<!-- Firebase SDK (compat) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script>
+(function() {
+  try {
+    firebase.initializeApp({
+      apiKey: "AIzaSyCK_PAbM978s1zAuPBIq-NMau9YQZ2j6WE",
+      authDomain: "trinity-flight-standard-ops.firebaseapp.com",
+      projectId: "trinity-flight-standard-ops",
+      storageBucket: "trinity-flight-standard-ops.firebasestorage.app",
+      messagingSenderId: "389529660593",
+      appId: "1:389529660593:web:a3a6ca4911b503d421c690"
+    });
+    const db = firebase.firestore();
+    const COLL = 'cal-events';
+    window._fb = {
+      listen: function(cb) {
+        return db.collection(COLL).orderBy('startDate').onSnapshot(
+          function(snap) { var evts=[]; snap.forEach(function(d){ evts.push(Object.assign({id:d.id},d.data())); }); cb(evts); },
+          function(err) { console.warn('Firestore error:',err); cb(null); }
+        );
+      },
+      add: function(evt) { var d=Object.assign({},evt); delete d.id; return db.collection(COLL).add(d); },
+      update: function(id,evt) { var d=Object.assign({},evt); delete d.id; return db.collection(COLL).doc(id).update(d); },
+      remove: function(id) { return db.collection(COLL).doc(id).delete(); }
+    };
+    window._fbShares = {
+      listen: function(cb) {
+        return db.collection('shares').orderBy('createdAt','desc').onSnapshot(
+          function(snap) { var a=[]; snap.forEach(function(d){ a.push(Object.assign({id:d.id},d.data())); }); cb(a); },
+          function(err) { console.warn('shares error:',err); cb(null,err); }
+        );
+      },
+      add: function(p) { var d=Object.assign({},p); delete d.id; return db.collection('shares').add(d); },
+      update: function(id,p) { var d=Object.assign({},p); delete d.id; return db.collection('shares').doc(id).update(d); },
+      remove: function(id) { return db.collection('shares').doc(id).delete(); }
+    };
+    window._fbReady = true;
+  } catch(e) { console.warn('Firebase init failed:',e); }
+})();
+</script>
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --navy:#3b3234;--blue:#a65f58;--orange:#dba39b;
+  --rose:#dba39b;--rose-deep:#a65f58;--rose-soft:#fbeeec;--ink:#3b3234;--gold:#c9b48a;--gold-deep:#7a6538;--gold-soft:#f5efe2;
+  --g50:#faf6f3;--g100:#f3ece8;--g200:#e6dcd7;--g400:#6f6361;--g600:#5a4f4d;--g800:#2e2627;
+  --shadow:0 2px 8px rgba(0,0,0,.08);--shadow-lg:0 8px 24px rgba(0,0,0,.12);
+}
+body{font-family:'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic',sans-serif;background:var(--g50);color:var(--g800);min-height:100vh}
+.header{background:var(--navy);position:sticky;top:0;z-index:100;box-shadow:var(--shadow-lg)}
+.header-inner{max-width:1200px;margin:0 auto;display:flex;align-items:center}
+.header-left{padding:10px 14px;border-right:1px solid rgba(255,255,255,.1);display:flex;align-items:center;gap:8px;flex-shrink:0;cursor:pointer;min-width:0}
+.tab-txt{display:inline;font-size:11px;margin-left:2px}
+.nav-tabs{display:flex;flex:1;padding:0 4px;overflow-x:auto}
+.nav-tab{padding:12px 10px;font-size:12px;font-weight:500;color:rgba(255,255,255,.55);cursor:pointer;border-bottom:3px solid transparent;transition:all .2s;white-space:nowrap;flex-shrink:0}
+.nav-tab:hover{color:rgba(255,255,255,.9);background:rgba(255,255,255,.05)}
+.nav-tab.active{color:#fff;border-bottom-color:var(--orange)}
+#current-profile-btn{padding:8px 14px;cursor:pointer;display:flex;align-items:center;gap:8px;border-left:1px solid rgba(255,255,255,.1);flex-shrink:0}
+.main{max-width:1200px;margin:0 auto;padding:20px 14px}
+.page{display:none}.page.active{display:block}
+.pg-title{font-size:19px;font-weight:700;color:var(--navy);margin-bottom:3px}
+.pg-sub{font-size:12px;color:var(--g600);margin-bottom:18px}
+
+/* RESTAURANT */
+.cat-bar{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:16px}
+.cat-btn{padding:7px 15px;border-radius:20px;border:1.5px solid var(--g200);background:#fff;font-size:12px;font-weight:600;cursor:pointer;transition:all .15s;color:var(--g600)}
+.cat-btn.active{background:var(--navy);border-color:var(--navy);color:#fff}
+.rest-search{width:100%;padding:10px 14px;border-radius:10px;border:1.5px solid var(--g200);font-size:13px;outline:none;margin-bottom:16px}
+.rest-search:focus{border-color:var(--blue)}
+.rest-count{font-size:12px;color:var(--g400);margin-bottom:12px}
+.rest-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.rest-card{background:#fff;border-radius:12px;border:1.5px solid var(--g200);padding:14px;cursor:pointer;transition:all .15s}
+.rest-card:hover{border-color:var(--blue);box-shadow:0 4px 16px rgba(37,99,235,.12);transform:translateY(-2px)}
+.rest-card-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px}
+.rest-name{font-size:14px;font-weight:700;color:var(--navy);flex:1;margin-right:8px;line-height:1.3}
+.nav-btn{padding:4px 9px;background:var(--navy);color:#fff;border-radius:6px;font-size:11px;font-weight:600;white-space:nowrap}
+.badge-row{display:flex;gap:5px;margin-bottom:8px;flex-wrap:wrap}
+.cat-badge{padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600}
+.price-badge{padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;background:#fff7ed;color:#9a3412}
+.menu-line{font-size:12px;color:var(--g600);margin-bottom:5px}
+.addr-line{font-size:11px;color:var(--g400)}
+.no-result{text-align:center;padding:40px;color:var(--g400)}
+
+/* LOCKER */
+.dept-badges{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:14px}
+.dept-badge{padding:6px 12px;border-radius:8px;border:1.5px solid;font-size:12px;font-weight:600;display:flex;align-items:center;gap:5px}
+.dept-badge .cnt{font-size:15px;font-weight:700}
+.stat-row{display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap}
+.stat-pill{padding:7px 14px;border-radius:20px;font-size:12px;font-weight:600;display:flex;align-items:center;gap:5px}
+.stat-pill b{font-size:15px}
+.locker-search{padding:7px 13px;border-radius:8px;border:1.5px solid var(--g200);font-size:13px;outline:none;min-width:180px;margin-bottom:14px}
+.locker-search:focus{border-color:var(--blue)}
+.locker-wrap{background:#fff;border:1px solid var(--g200);border-radius:12px;padding:18px;box-shadow:var(--shadow);overflow-x:auto}
+.zone-sec{margin-bottom:20px}
+.zone-lbl{font-size:12px;font-weight:600;color:#fff;background:var(--navy);padding:5px 12px;border-radius:6px;margin-bottom:10px;display:inline-block}
+.locker-row{display:flex;gap:5px;margin-bottom:5px;align-items:center;flex-wrap:wrap}
+.row-lbl{font-size:10px;color:var(--g400);width:36px;text-align:right;flex-shrink:0}
+.lk{width:70px;min-height:52px;border-radius:6px;border:1.5px solid var(--g200);background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;transition:all .15s;padding:3px}
+.lk:hover{border-color:var(--blue);transform:translateY(-1px)}
+.lk.hl{border-color:var(--orange);background:#fff7ed}
+.lk-mine{background:#fff7ed;border-color:#fed7aa}
+.lk-num{font-size:11px;font-weight:700;color:var(--navy);line-height:1}
+.lk-dept{font-size:10px;color:var(--g600);margin-top:2px;text-align:center;line-height:1.2}
+
+/* SEAT / INSTRUCTOR */
+.seat-wrap,.floor-img-wrap{background:#fff;border-radius:12px;padding:18px;box-shadow:var(--shadow);border:1px solid var(--g200)}
+.seat-wrap img,.floor-img-wrap img{width:100%;height:auto;border-radius:8px;cursor:zoom-in}
+.zoom-badge{font-size:11px;color:var(--g400);margin-bottom:8px;display:flex;align-items:center;gap:4px}
+.cap-section{margin-bottom:20px}
+.cap-section-title{font-size:13px;font-weight:700;color:var(--g600);margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.cap-section-title::before{content:'';display:inline-block;width:3px;height:14px;border-radius:2px;background:var(--orange);flex-shrink:0}
+.cap-grid{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:4px;align-items:center}
+.cap-card{background:#fff;border-radius:10px;border:1.5px solid var(--g200);padding:12px 16px;box-shadow:var(--shadow);min-width:105px;text-align:center}
+.cap-label{font-size:11px;color:var(--g600);margin-bottom:4px;white-space:nowrap}
+.cap-val{font-size:24px;font-weight:800;color:var(--navy);line-height:1}
+.cap-unit{font-size:11px;color:var(--g400);margin-top:2px}
+.cap-total{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;background:var(--navy);color:#fff;border-radius:8px;font-size:13px;font-weight:600}
+.cap-total b{font-size:18px}
+.combined-note{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;background:#ecfdf5;border:1.5px solid #6ee7b7;border-radius:8px;font-size:12px;color:#065f46;font-weight:600;margin-bottom:10px}
+
+/* CALENDAR */
+.cal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px}
+.cal-nav{display:flex;align-items:center;gap:10px}
+.cal-nav-btn{width:34px;height:34px;border-radius:8px;border:1.5px solid var(--g200);background:#fff;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s}
+.cal-nav-btn:hover{border-color:var(--blue);color:var(--blue)}
+.cal-month-title{font-size:18px;font-weight:700;color:var(--navy);min-width:120px;text-align:center}
+.cal-today-btn{padding:7px 14px;border-radius:8px;border:1.5px solid var(--g200);background:#fff;font-size:12px;font-weight:600;cursor:pointer;color:var(--g600)}
+.cal-add-btn{padding:8px 16px;border-radius:8px;background:var(--orange);color:#fff;border:none;font-size:13px;font-weight:600;cursor:pointer}
+.cal-grid{background:#fff;border-radius:12px;border:1px solid var(--g200);box-shadow:var(--shadow);overflow:hidden}
+.cal-weekdays{display:grid;grid-template-columns:repeat(7,1fr);background:var(--navy)}
+.cal-weekday{padding:8px 4px;text-align:center;font-size:11px;font-weight:600;color:rgba(255,255,255,.7)}
+.cal-weekday:first-child{color:#f87171}
+.cal-weekday:last-child{color:#93c5fd}
+.cal-body{position:relative}
+.cal-row{display:grid;grid-template-columns:repeat(7,1fr);position:relative;min-height:110px}
+.cal-row:not(:last-child){border-bottom:1px solid var(--g100)}
+.cal-cell{border-right:1px solid var(--g100);padding:4px 3px 2px;min-height:110px;cursor:pointer;transition:background .1s;position:relative}
+.cal-cell:hover{background:#fafbff}
+.cal-cell:nth-child(7n){border-right:none}
+.cal-cell.other-month .cal-day-num{color:var(--g400)}
+.cal-day-num{font-size:12px;font-weight:600;color:var(--g800);width:24px;height:24px;display:flex;align-items:center;justify-content:center;border-radius:50%;margin-bottom:2px}
+.cal-cell.today .cal-day-num{background:var(--blue);color:#fff}
+.cal-cell.sunday .cal-day-num{color:#ef4444}
+.cal-cell.saturday .cal-day-num{color:#3b82f6}
+.cal-cell.today.sunday .cal-day-num,.cal-cell.today.saturday .cal-day-num{color:#fff}
+.cal-event-layer{position:absolute;top:0;left:0;right:0;pointer-events:none;padding-top:26px}
+.cal-evt-bar{position:absolute;height:18px;border-radius:4px;font-size:10px;font-weight:600;color:#fff;display:flex;align-items:center;padding:0 6px;pointer-events:all;cursor:pointer;overflow:hidden;white-space:nowrap;box-sizing:border-box;z-index:2}
+.cal-evt-bar:hover{filter:brightness(1.15);z-index:3}
+.cal-evt-bar.start-rounded{border-radius:4px 0 0 4px}
+.cal-evt-bar.end-rounded{border-radius:0 4px 4px 0}
+.cal-evt-bar.both-rounded{border-radius:4px}
+.cal-evt-bar.mid{border-radius:0}
+.cal-more-wrap{position:absolute;z-index:4}
+.cal-more{font-size:10px;color:var(--g400);cursor:pointer;padding:1px 2px}
+.cal-more:hover{color:var(--blue)}
+.cal-filter{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.cal-filter-btn{padding:5px 11px;border-radius:16px;border:1.5px solid transparent;font-size:11px;font-weight:600;cursor:pointer;transition:all .15s}
+
+/* MODAL */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:200;display:flex;align-items:center;justify-content:center;padding:16px}
+.modal{background:#fff;border-radius:16px;padding:24px;width:100%;max-width:440px;box-shadow:0 20px 60px rgba(0,0,0,.2)}
+.modal-title{font-size:17px;font-weight:700;color:var(--navy);margin-bottom:20px}
+.modal-field{margin-bottom:14px}
+.modal-label{font-size:12px;font-weight:600;color:var(--g600);margin-bottom:6px}
+.modal-input{width:100%;padding:9px 12px;border-radius:8px;border:1.5px solid var(--g200);font-size:13px;outline:none;font-family:inherit}
+.modal-input:focus{border-color:var(--blue)}
+.modal-row{display:flex;gap:10px}
+.modal-row .modal-field{flex:1}
+.modal-btns{display:flex;gap:8px;margin-top:20px;justify-content:flex-end}
+.modal-btn-cancel{padding:9px 18px;border-radius:8px;border:1.5px solid var(--g200);background:#fff;font-size:13px;font-weight:600;cursor:pointer;color:var(--g600)}
+.modal-btn-save{padding:9px 18px;border-radius:8px;border:none;background:var(--navy);color:#fff;font-size:13px;font-weight:600;cursor:pointer}
+.modal-btn-del{padding:9px 18px;border-radius:8px;border:none;background:#fef2f2;color:#dc2626;font-size:13px;font-weight:600;cursor:pointer}
+
+/* DAY POPUP */
+.day-popup{position:fixed;z-index:150;background:#fff;border-radius:12px;box-shadow:0 8px 32px rgba(0,0,0,.18);padding:16px;min-width:220px;max-width:300px;border:1px solid var(--g200)}
+.day-popup-title{font-size:13px;font-weight:700;color:var(--navy);margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--g100)}
+.day-popup-event{padding:6px 8px;border-radius:6px;font-size:12px;font-weight:600;color:#fff;margin-bottom:5px;cursor:pointer}
+.day-popup-close{position:absolute;top:10px;right:12px;font-size:18px;cursor:pointer;color:var(--g400);background:none;border:none;line-height:1}
+
+/* DAY DETAIL */
+.day-detail-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:300;display:flex;align-items:center;justify-content:center;padding:16px}
+.day-detail-modal{background:#fff;border-radius:16px;width:100%;max-width:360px;box-shadow:0 24px 64px rgba(0,0,0,.25);overflow:hidden}
+.day-detail-header{background:var(--navy);color:#fff;padding:16px 20px;display:flex;align-items:center;justify-content:space-between}
+.day-detail-date{font-size:16px;font-weight:700}
+.day-detail-close{width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.15);border:none;color:#fff;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.day-detail-body{padding:12px 16px;max-height:70vh;overflow-y:auto}
+.day-detail-evt{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;margin-bottom:8px;cursor:pointer}
+.day-detail-info{flex:1;min-width:0}
+.day-detail-name{font-size:13px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.day-detail-title{font-size:12px;color:rgba(255,255,255,.85);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.day-detail-dates{font-size:11px;color:rgba(255,255,255,.65);margin-top:2px}
+.day-detail-add{width:100%;padding:12px;border:2px dashed var(--g200);border-radius:10px;background:transparent;color:var(--g400);font-size:13px;font-weight:600;cursor:pointer;margin-top:4px}
+.day-detail-add:hover{border-color:var(--blue);color:var(--blue)}
+.day-detail-empty{text-align:center;padding:24px 0;color:var(--g400);font-size:13px}
+
+/* PROFILE */
+.profile-screen{position:fixed;inset:0;background:#141414;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px}
+.profile-title{font-size:22px;font-weight:700;color:#fff;margin-bottom:36px}
+.profile-grid{display:flex;flex-wrap:wrap;gap:16px;justify-content:center;max-width:600px}
+.profile-card{display:flex;flex-direction:column;align-items:center;gap:10px;cursor:pointer;padding:12px;border-radius:10px;transition:all .2s;border:2px solid transparent}
+.profile-card:hover{border-color:#fff;transform:scale(1.05)}
+.profile-avatar{width:72px;height:72px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;color:#fff;flex-shrink:0}
+.profile-name{font-size:12px;color:#aaa;font-weight:600;text-align:center}
+.profile-card:hover .profile-name{color:#fff}
+
+/* LIGHTBOX */
+.img-zoomable{cursor:zoom-in}
+.lightbox-overlay{position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:500;display:flex;align-items:center;justify-content:center;padding:16px;cursor:zoom-out}
+.lightbox-img{max-width:98vw;max-height:92vh;object-fit:contain;border-radius:6px}
+.lightbox-close{position:fixed;top:16px;right:20px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.15);border:none;color:#fff;font-size:22px;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:501}
+
+.tooltip{position:fixed;background:var(--navy);color:#fff;padding:7px 11px;border-radius:7px;font-size:12px;z-index:1000;pointer-events:none;display:none;white-space:nowrap}
+
+@media(max-width:640px){
+  .nav-tab{padding:13px 10px;font-size:11px}
+  .logo-area{padding:11px 12px}
+  .rest-grid{grid-template-columns:1fr}
+}
+
+  /* 공휴일 */
+  .holiday-label{font-size:9px;color:#ef4444;font-weight:600;line-height:1;margin-bottom:1px;display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .cal-cell.holiday .cal-day-num{color:#ef4444}
+  .cal-cell.today.holiday .cal-day-num{background:#ef4444;color:#fff}
+
+
+  /* NOTICE */
+  .notice-card{background:#fff;border-radius:12px;border:1.5px solid var(--g200);padding:16px;margin-bottom:12px;box-shadow:var(--shadow)}
+  .notice-header{display:flex;align-items:flex-start;gap:12px;margin-bottom:10px}
+  .notice-badge{padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700;white-space:nowrap;flex-shrink:0}
+  .notice-title{font-size:14px;font-weight:700;color:var(--navy);line-height:1.4}
+  .notice-date{font-size:11px;color:var(--g400);margin-top:2px}
+  .notice-body{font-size:12px;color:var(--g600);line-height:1.7;margin-bottom:12px}
+  .notice-body li{margin-bottom:4px}
+  .notice-dl{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;background:var(--navy);color:#fff;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;border:none;text-decoration:none}
+  .notice-dl:hover{background:var(--blue)}
+  .notice-toggle{font-size:12px;color:var(--blue);cursor:pointer;margin-bottom:8px;display:inline-block}
+
+
+  /* ── NOTIFICATION BANNER ── */
+  .notif-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:600;display:flex;align-items:flex-start;justify-content:center;padding-top:60px}
+  .notif-box{background:#fff;border-radius:16px;padding:0;width:calc(100% - 32px);max-width:400px;box-shadow:0 20px 60px rgba(0,0,0,.25);overflow:hidden;animation:slideDown .3s ease}
+  @keyframes slideDown{from{transform:translateY(-30px);opacity:0}to{transform:translateY(0);opacity:1}}
+  .notif-header{background:var(--navy);color:#fff;padding:14px 18px;display:flex;align-items:center;justify-content:space-between}
+  .notif-header-title{font-size:14px;font-weight:700;display:flex;align-items:center;gap:8px}
+  .notif-close{width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.15);border:none;color:#fff;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+  .notif-body{padding:14px 18px}
+  .notif-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;margin-bottom:8px;background:var(--g50)}
+  .notif-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+  .notif-text{flex:1;min-width:0}
+  .notif-member{font-size:12px;font-weight:700;color:var(--navy)}
+  .notif-title{font-size:13px;color:var(--g600);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .notif-footer{padding:12px 18px;border-top:1px solid var(--g100);display:flex;gap:8px;justify-content:flex-end}
+  .notif-btn{padding:8px 16px;border-radius:8px;border:none;font-size:13px;font-weight:600;cursor:pointer}
+  .notif-btn-ok{background:var(--navy);color:#fff}
+  .notif-btn-go{background:var(--orange);color:#fff}
+
+  /* 업데이트 토스트 */
+  .update-toast{
+    position:fixed;bottom:20px;left:50%;transform:translateX(-50%);
+    background:#1a2744;color:#fff;padding:12px 20px;border-radius:12px;
+    font-size:13px;font-weight:600;z-index:600;
+    display:flex;align-items:center;gap:10px;
+    box-shadow:0 8px 24px rgba(0,0,0,.25);
+    animation:toastUp .3s ease;white-space:nowrap;
+  }
+  @keyframes toastUp{from{transform:translateX(-50%) translateY(20px);opacity:0}to{transform:translateX(-50%) translateY(0);opacity:1}}
+  .update-toast button{background:var(--orange);border:none;color:#fff;padding:5px 12px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer}
+
+
+/* ===== 트리니티항공 테마 (로즈·골드·그레이) ===== */
+/* 대명체: 기기에 설치돼 있으면 사용 (폰트 파일은 앱에 포함하지 않음) */
+@font-face{font-family:'DMC';font-weight:400;src:local('대명체 보통'),local('DaemyungRegular'),local('Daemyung Regular')}
+@font-face{font-family:'DMC';font-weight:700;src:local('대명체 굵게'),local('DaemyungBold'),local('Daemyung Bold')}
+@font-face{font-family:'DMC';font-weight:800;src:local('대명체 굵게'),local('DaemyungBold'),local('Daemyung Bold')}
+@font-face{font-family:'DMC';font-weight:900;src:local('대명체 굵게'),local('DaemyungBold'),local('Daemyung Bold')}
+html{-webkit-text-size-adjust:100%}
+body,button,input,textarea,select{font-family:'DMC','Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic',sans-serif}
+body{font-size:15px;line-height:1.5;background:var(--g50);color:var(--g800)}
+.header{background:#fff;border-bottom:3px solid var(--gold);box-shadow:0 2px 10px rgba(59,50,52,.08)}
+.header-inner{padding:8px 14px;justify-content:space-between;gap:10px}
+.header-left{border:none;padding:0;gap:10px}
+.header-left img{height:40px;width:auto}
+.hdr-text{display:flex;flex-direction:column;line-height:1.15}
+.hdr-text b{font-size:15px;color:var(--navy);font-weight:800;letter-spacing:-.3px}
+.hdr-text span{font-size:12px;color:var(--rose);font-weight:700}
+#current-profile-btn{border:1.5px solid var(--g200);border-radius:24px;padding:4px 12px 4px 5px;background:var(--g50)}
+#current-profile-btn #header-avatar{width:30px;height:30px;font-size:12px}
+#header-name{font-size:13px!important;color:var(--g800)!important;font-weight:700;max-width:90px!important}
+.nav-tabs{display:flex;padding:0;overflow:visible;background:#fff;border-top:1px solid var(--g100)}
+.nav-tab{flex:1;text-align:center;padding:8px 2px 7px;font-size:20px;line-height:1.1;color:var(--g400);border-bottom:3px solid transparent;margin-bottom:-3px}
+.nav-tab .tab-txt{display:block;margin:2px 0 0;font-size:12.5px;font-weight:700}
+.nav-tab:hover{color:var(--rose);background:var(--rose-soft)}
+.nav-tab.active{color:var(--rose);border-bottom-color:var(--rose);background:var(--rose-soft)}
+.pg-title{font-size:21px;color:var(--navy)}
+.pg-sub{font-size:13.5px;color:var(--g400)}
+.main{padding:16px 12px 70px}
+/* 식당 */
+.cat-btn{font-size:13px;padding:8px 14px}
+.cat-btn.active{background:var(--rose)!important;border-color:var(--rose)!important;color:var(--ink)!important}
+.rest-search{font-size:15px;padding:12px 14px;background:#fff}
+.rest-count{font-size:13px;color:var(--g400)}
+.rest-card{cursor:default;border-color:var(--g200)}
+.rest-card:hover{border-color:var(--gold);box-shadow:0 4px 16px rgba(122,101,56,.14);transform:none}
+.rest-name{font-size:16px;color:var(--navy)}
+.cat-badge{font-size:12px;padding:3px 9px}
+.price-badge{font-size:12px;background:var(--gold-soft);color:var(--gold-deep)}
+.menu-line{font-size:13.5px;color:var(--g800);margin:6px 0 4px}
+.place-line{font-size:13.5px;font-weight:700;color:var(--rose);margin:4px 0 2px}
+.addr-line{font-size:12px;color:var(--g400)}
+.rest-actions{display:flex;gap:6px;margin-top:10px}
+.btn-map{flex:1;padding:9px 6px;border-radius:8px;border:none;background:var(--rose);color:#fff;font-size:13px;font-weight:700;cursor:pointer}
+.btn-map.sub{flex:0 0 auto;background:#fff;color:var(--rose);border:1.5px solid var(--rose)}
+.btn-map.saved{background:var(--gold-soft);color:var(--gold-deep);border:1.5px solid var(--gold)}
+.loc-bar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.loc-btn{padding:7px 13px;border-radius:20px;border:1.5px solid var(--gold);background:#fff;color:var(--gold-deep);font-size:13px;font-weight:700;cursor:pointer}
+.loc-btn.active{background:var(--gold);color:#3b3234}
+.save-panel{background:#fff;border:1.5px solid var(--rose);border-radius:12px;padding:12px 14px;margin-bottom:14px}
+.save-panel-title{font-size:14px;font-weight:800;color:var(--rose);margin-bottom:4px}
+.save-panel-desc{font-size:13px;color:var(--g600);line-height:1.6;margin-bottom:10px}
+.save-panel-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.save-prog{font-size:13px;font-weight:700;color:var(--g800)}
+/* 달력 */
+.cal-add-btn{background:var(--rose);font-size:14px;padding:9px 16px}
+.cal-ics-btn{padding:9px 13px;border-radius:8px;border:1.5px solid var(--rose);background:#fff;color:var(--rose);font-size:13px;font-weight:700;cursor:pointer}
+.cal-weekdays{background:var(--navy)}
+.cal-weekday{font-size:12.5px;padding:9px 4px;color:rgba(255,255,255,.85)}
+.cal-weekday:first-child{color:#ffb4ac}.cal-weekday:last-child{color:#c6d8ff}
+.cal-month-title{font-size:19px}
+.cal-today-btn{font-size:13px}
+.cal-cell:hover{background:var(--g50)}
+.cal-day-num{font-size:13px}
+.cal-cell.today .cal-day-num{background:var(--rose)}
+.cal-filter-btn{font-size:12.5px;padding:6px 12px}
+.holiday-label{font-size:10px}
+.modal-input{font-size:15px;padding:10px 12px}
+.modal-label{font-size:13px;color:var(--g600)}
+.modal-btn-save{background:var(--rose)}
+.day-detail-header,.notif-header{background:var(--navy)}
+.notif-btn-ok{background:var(--navy)}.notif-btn-go{background:var(--rose)}
+.update-toast{background:var(--navy)}.update-toast button{background:var(--rose)}
+/* 프로필 */
+.profile-screen{background:var(--g50);overflow-y:auto;justify-content:flex-start;padding-top:36px}
+.profile-brand{display:flex;align-items:center;gap:12px;margin-bottom:24px}
+.profile-brand img{height:64px;width:auto}
+.profile-brand span{font-size:24px;font-weight:900;color:var(--rose);letter-spacing:-1px}
+.profile-title{color:var(--navy);font-size:20px;margin-bottom:18px;text-align:center}
+.profile-card{background:#fff;border:2px solid var(--g200);padding:12px 8px;width:92px}
+.profile-card:hover{border-color:var(--rose);transform:scale(1.04)}
+.profile-avatar{width:60px;height:60px;border-radius:50%;font-size:19px}
+.profile-name{font-size:13px;color:var(--g800);font-weight:700}
+.profile-card:hover .profile-name{color:var(--rose)}
+.profile-group-lbl{width:100%;text-align:center;font-size:12.5px;color:var(--gold-deep);margin:14px 0 6px;font-weight:800;letter-spacing:.5px}
+/* 공유사항 */
+.share-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.share-write{padding:10px 18px;border-radius:10px;border:none;background:var(--rose);color:#fff;font-size:14px;font-weight:700;cursor:pointer}
+.share-card{background:#fff;border:1.5px solid var(--g200);border-left:5px solid var(--gold);border-radius:12px;padding:14px 16px;margin-bottom:12px;box-shadow:var(--shadow)}
+.share-card-head{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.share-title{font-size:16px;font-weight:800;color:var(--navy);line-height:1.4;word-break:break-word}
+.share-meta{font-size:12.5px;color:var(--g400);margin:3px 0 8px}
+.share-body{font-size:14.5px;color:var(--g800);line-height:1.7;white-space:pre-wrap;word-break:break-word}
+.share-link{display:inline-block;margin-top:8px;font-size:13.5px;font-weight:700;color:var(--rose);word-break:break-all}
+.share-edit{flex-shrink:0;padding:5px 10px;border-radius:7px;border:1.5px solid var(--g200);background:#fff;color:var(--g600);font-size:12px;font-weight:700;cursor:pointer}
+.share-empty{text-align:center;padding:34px 10px;color:var(--g400);font-size:14px;background:#fff;border:1.5px dashed var(--g200);border-radius:12px}
+.share-pinned{margin-top:18px;background:#fff;border:1.5px solid var(--g200);border-radius:12px;padding:4px 14px}
+.share-pinned>summary{cursor:pointer;font-size:14.5px;font-weight:800;color:var(--navy);padding:12px 0;list-style:none}
+.share-pinned>summary::-webkit-details-marker{display:none}
+.notice-dl:hover{background:var(--rose)}
+.notice-body{font-size:13.5px;color:var(--g800)}
+/* 학과장 */
+.cap-section-title{font-size:14.5px;color:var(--navy)}
+.cap-label{font-size:12.5px;color:var(--g600)}
+/* 서명 */
+.sig-mark{position:fixed;right:8px;bottom:5px;font-size:10px;color:rgba(90,79,77,.45);z-index:50;pointer-events:none;font-style:italic;letter-spacing:.3px}
+@media(max-width:640px){
+  .nav-tab{padding:7px 2px 6px}
+  .hdr-text b{font-size:14px}
+  .profile-card{width:84px}
+}
+
+/* ===== 핑크 테마 덮어쓰기 ===== */
+.header{border-bottom:3px solid var(--rose)}
+.cal-add-btn,.modal-btn-save,.notif-btn-go,.btn-map,.share-write,.update-toast button{background:var(--rose);color:var(--ink);font-weight:800}
+.btn-map.sub,.cal-ics-btn{background:#fff;color:var(--rose-deep);border:1.5px solid var(--rose)}
+.hdr-text span,.place-line,.share-link,.save-panel-title,.nav-tab:hover,.profile-card:hover .profile-name{color:var(--rose-deep)}
+.nav-tab.active{color:var(--rose-deep);border-bottom-color:var(--rose-deep);background:var(--rose-soft)}
+.nav-tab:hover{background:var(--rose-soft)}
+.save-panel{border-color:var(--rose);background:var(--rose-soft)}
+.save-panel-desc{margin-bottom:10px}
+.cal-weekdays{background:#f3e4e1}
+.cal-weekday{color:#6b5a58}
+.cal-weekday:first-child{color:#c0504a}.cal-weekday:last-child{color:#4f78b8}
+.day-detail-header,.notif-header{background:var(--rose);color:var(--ink)}
+.day-detail-close,.notif-close{background:rgba(255,255,255,.6);color:var(--ink)}
+.cal-cell.today .cal-day-num,.cal-cell.today.sunday .cal-day-num,.cal-cell.today.saturday .cal-day-num{background:var(--rose);color:var(--ink)}
+.profile-card:hover{border-color:var(--rose)}
+.profile-brand span{color:var(--rose-deep)}
+.cal-nav-btn:hover{border-color:var(--rose);color:var(--rose-deep)}
+/* 필터 칩 */
+.f-row{margin-bottom:12px}
+.f-lbl{font-size:12.5px;font-weight:800;color:var(--gold-deep);margin-bottom:6px}
+.f-chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:8px 14px;border-radius:20px;border:1.5px solid var(--g200);background:#fff;font-size:13.5px;font-weight:700;color:var(--g600);cursor:pointer;transition:all .12s}
+.chip.on{background:var(--rose)!important;border-color:var(--rose-deep)!important;color:var(--ink)!important}
+.chip.on::before{content:'✓ ';font-weight:900}
+.f-clear{display:none;margin:2px 0 10px;padding:7px 14px;border-radius:20px;border:1.5px solid var(--rose-deep);background:#fff;color:var(--rose-deep);font-size:13px;font-weight:800;cursor:pointer}
+/* 사내공지 */
+.intra-link{display:inline-flex;align-items:center;gap:6px;padding:10px 14px;border-radius:10px;border:1.5px solid var(--gold);background:var(--gold-soft);color:var(--gold-deep);font-size:14px;font-weight:800;text-decoration:none}
+/* 4층 도면 */
+.plan-scroll{overflow-x:auto;border-radius:12px;border:1px solid var(--g200);background:#fff;-webkit-overflow-scrolling:touch}
+.plan-scroll svg{display:block;min-width:900px;width:100%;height:auto;cursor:zoom-in}
+
+/* ===== 고급 / 부드러운 전환 ===== */
+:root{--ease:cubic-bezier(.25,.9,.3,1);--shadow-card:0 1px 2px rgba(59,50,52,.04),0 10px 28px -16px rgba(59,50,52,.18)}
+body{letter-spacing:-.005em}
+.header{border-bottom:1px solid #eadfc8;box-shadow:0 1px 0 #fff inset,0 6px 20px -14px rgba(59,50,52,.25)}
+.pg-title{font-weight:800;letter-spacing:-.02em;font-size:22px}
+.pg-title::after{content:'';display:block;width:30px;height:2px;margin:9px 0 16px;border-radius:2px;background:var(--gold)}
+.rest-card,.share-card,.save-panel{border:1px solid #eadfd9;border-radius:16px;box-shadow:var(--shadow-card)}
+.share-card{border-left:1px solid #eadfd9;position:relative}
+.share-card::before{content:'';position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:0 3px 3px 0;background:var(--gold)}
+.rest-card:hover{border-color:#d9c7a0}
+.rest-name{font-weight:800;letter-spacing:-.015em}
+.btn-map{border-radius:10px;letter-spacing:.01em}
+.cal-ics-btn,.btn-map.sub{border-width:1px}
+.chip{border-width:1px;padding:8px 15px}
+.chip.on::before{content:'✓';margin-right:5px}
+.modal{border-radius:20px}
+/* 탭 인디케이터 */
+.nav-tabs{position:relative}
+.nav-tab{position:relative;z-index:1;border-bottom-color:transparent!important;background:transparent!important}
+.nav-tab.active{color:var(--rose-deep)}
+.nav-ind{position:absolute;left:0;top:0;bottom:0;width:25%;background:var(--rose-soft);border-bottom:3px solid var(--rose-deep);z-index:0;pointer-events:none;will-change:transform}
+.nav-ind.ready{transition:transform .32s var(--ease),width .32s var(--ease)}
+.tab-badge{display:none;position:absolute;top:5px;left:calc(50% + 8px);min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#d4504a;color:#fff;font-size:10.5px;font-weight:800;font-style:normal;line-height:17px;text-align:center;box-shadow:0 0 0 2px #fff}
+.tab-badge.on{display:block;animation:fadeIn .25s ease}
+/* 전반 트랜지션 */
+button,.chip,.cal-cell,.rest-card,.profile-card,.share-card,.cal-nav-btn,.cal-filter-btn,.btn-map,.cat-btn,.loc-btn,.cal-add-btn,.cal-ics-btn,.share-write,.f-clear{transition:background-color .26s var(--ease),border-color .26s var(--ease),color .22s var(--ease),box-shadow .3s var(--ease),opacity .2s ease;-webkit-tap-highlight-color:transparent}
+button:active,.chip:active,.cal-cell:active,.profile-card:active{opacity:.8}
+.profile-card:hover{transform:translateY(-2px);box-shadow:0 10px 24px -14px rgba(59,50,52,.35)}
+.profile-card{transition:transform .26s var(--ease),border-color .26s var(--ease),box-shadow .3s var(--ease)}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes pageIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes riseIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.page.active{animation:pageIn .32s var(--ease)}
+.rest-card{animation:pageIn .3s var(--ease) both}
+.modal-overlay,.day-detail-overlay,.notif-overlay{animation:fadeIn .22s ease}
+.modal,.day-detail-modal,.notif-box{animation:riseIn .32s var(--ease)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Tip 박스 */
+.tip-box{margin:0 0 14px;background:#fff;border:1px solid #eadfd9;border-radius:14px;padding:0 14px}
+.tip-box>summary{cursor:pointer;list-style:none;padding:12px 0;font-size:14px;font-weight:800;color:var(--rose-deep)}
+.tip-box>summary::-webkit-details-marker{display:none}
+.tip-box>summary::after{content:'＋';float:right;color:var(--g400);font-weight:700}
+.tip-box[open]>summary::after{content:'－'}
+.tip-steps{margin:0 0 8px;padding-left:20px;font-size:13.5px;line-height:1.8;color:var(--g800)}
+.tip-note{margin:0 0 12px;font-size:12px;color:var(--g400)}
+/* 검색 펼침 */
+.rest-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0 10px}
+.rest-toolbar .rest-count{margin:0;white-space:nowrap}
+.sbar{flex:1;display:flex;justify-content:flex-end;min-width:0}
+.sfield{display:flex;align-items:center;width:44px;height:44px;border-radius:22px;border:1px solid var(--g200);background:#fff;overflow:hidden;transition:width .22s var(--ease),border-color .22s ease,box-shadow .22s ease}
+.sbar.open .sfield{width:100%;border-color:var(--ink);box-shadow:0 6px 18px -12px rgba(59,50,52,.5);transition:width .28s var(--ease),border-color .22s ease,box-shadow .22s ease}
+.sbtn{flex:0 0 42px;width:42px;height:42px;border:none;background:none;color:var(--ink);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.sfield input{flex:1;min-width:0;border:none;outline:none;background:transparent;font-size:15px;padding:0;opacity:0;pointer-events:none;transition:opacity .15s ease}
+.sbar.open .sfield input{opacity:1;pointer-events:auto;transition:opacity .22s ease .08s}
+.sclose{flex:0 0 auto;border:none;background:none;color:var(--ink);font-size:14px;font-weight:800;padding:0 14px 0 8px;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .15s ease}
+.sbar.open .sclose{opacity:1;pointer-events:auto;transition:opacity .22s ease .1s}
+/* 시트(캘린더 / 알림) */
+.modal.sheet{padding:22px 20px 16px;max-width:400px}
+.sheet-head{margin-bottom:14px}
+.sheet-title{font-size:18px;font-weight:800;letter-spacing:-.02em;color:var(--ink)}
+.sheet-title::after{content:'';display:block;width:26px;height:2px;margin-top:9px;border-radius:2px;background:var(--gold)}
+.sheet-desc{margin-top:10px;font-size:13.5px;line-height:1.6;color:var(--g600);white-space:pre-line}
+.sheet-list{display:flex;flex-direction:column;border:1px solid var(--g200);border-radius:14px;overflow:hidden}
+.sheet-opt{display:flex;align-items:center;gap:12px;width:100%;padding:13px 14px;background:#fff;border:none;border-bottom:1px solid var(--g100);text-align:left;cursor:pointer;color:var(--ink)}
+.sheet-opt:last-child{border-bottom:none}
+.sheet-opt:hover:not(:disabled),.sheet-opt:active:not(:disabled){background:var(--rose-soft)}
+.sheet-opt:disabled{opacity:.45;cursor:default}
+.sheet-ic{flex:0 0 34px;height:34px;border-radius:10px;background:var(--rose-soft);display:flex;align-items:center;justify-content:center;font-size:17px}
+.sheet-tx{flex:1;min-width:0;display:flex;flex-direction:column}
+.sheet-tx b{font-size:14.5px;font-weight:800}
+.sheet-tx em{font-style:normal;font-size:12.5px;color:var(--g400);margin-top:1px}
+.sheet-n{font-size:12.5px;font-weight:800;color:var(--rose-deep)}
+.sheet-foot{margin-top:12px;font-size:12px;line-height:1.6;color:var(--g400);white-space:pre-line}
+.sheet-list .sheet-foot{margin:0;padding:10px 14px}
+.sheet-close,.sheet-go{margin-top:12px;width:100%;padding:12px;border-radius:12px;font-size:14.5px;font-weight:800;cursor:pointer}
+.sheet-close{border:1px solid var(--g200);background:#fff;color:var(--g600)}
+.sheet-go{border:none;background:var(--rose);color:var(--ink)}
+.sheet-btns{display:flex;gap:8px}
+.sh-row{display:flex;flex-direction:column;padding:12px 14px;border-bottom:1px solid var(--g100);background:#fff}
+.sh-row:last-child{border-bottom:none}
+.sh-row b{font-size:14.5px;font-weight:800;color:var(--ink);word-break:break-word}
+.sh-row em{font-style:normal;font-size:12.5px;color:var(--g400);margin-top:2px}
+</style>
+</head>
+<body>
+
+<!-- 프로필 화면 -->
+<div id="profile-screen" class="profile-screen" style="display:none">
+  <div class="profile-brand">
+    <img src="data:image/png;base64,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" alt="트리니티항공">
+    <span>운항표준</span>
+  </div>
+  <div class="profile-title">접속할 사용자를 선택해 주세요.</div>
+  <div class="profile-grid" id="profile-grid"></div>
+</div>
+
+<div class="header">
+  <div class="header-inner">
+    <div class="header-left" onclick="showProfileScreen()">
+      <img src="data:image/png;base64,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" alt="트리니티항공">
+      <div class="hdr-text"><b>트리니티항공</b><span>운항표준</span></div>
+    </div>
+    <div id="current-profile-btn" onclick="showProfileScreen()">
+      <div id="header-avatar" style="border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;flex-shrink:0"></div>
+      <div id="header-name"></div>
+    </div>
+  </div>
+  <div class="nav-tabs" id="nav-tabs">
+    <div class="nav-ind" id="nav-ind"></div>
+    <div class="nav-tab active" onclick="showPage('calendar',this)">📅<span class="tab-txt">달력</span></div>
+    <div class="nav-tab" onclick="showPage('restaurant',this)">🍱<span class="tab-txt">식당</span></div>
+    <div class="nav-tab" onclick="showPage('share',this)">💬<span class="tab-txt">공유사항</span><i class="tab-badge" id="share-badge"></i></div>
+    <div class="nav-tab" onclick="showPage('instructor',this)">🎓<span class="tab-txt">학과장</span></div>
+  </div>
+</div>
+
+<div class="main">
+
+<!-- 달력 -->
+<div id="page-calendar" class="page active">
+  <div class="cal-header">
+    <div class="cal-nav">
+      <button class="cal-today-btn" onclick="calGoToday()">오늘</button>
+      <button class="cal-nav-btn" onclick="calMove(-1)">‹</button>
+      <div class="cal-month-title" id="cal-title"></div>
+      <button class="cal-nav-btn" onclick="calMove(1)">›</button>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="cal-ics-btn" onclick="openIcsModal()">📲 아이폰 캘린더</button>
+      <button class="cal-add-btn" onclick="openAddModal()">＋ 일정 추가</button>
+    </div>
+  </div>
+  <div class="cal-filter" id="cal-filter"></div>
+  <div class="cal-grid">
+    <div class="cal-weekdays">
+      <div class="cal-weekday">일</div><div class="cal-weekday">월</div><div class="cal-weekday">화</div>
+      <div class="cal-weekday">수</div><div class="cal-weekday">목</div><div class="cal-weekday">금</div><div class="cal-weekday">토</div>
+    </div>
+    <div class="cal-body" id="cal-days"></div>
+  </div>
+</div>
+
+<!-- 식권 식당 -->
+<div id="page-restaurant" class="page">
+  <div class="pg-title">식권 가능 식당</div>
+  <details class="tip-box">
+    <summary>💡 Tip · 네이버 지도에 저장하는 방법</summary>
+    <ol class="tip-steps">
+      <li>식당 카드에서 「네이버 지도 열기」를 눌러요.</li>
+      <li>지도에서 ★ 저장을 눌러요.</li>
+      <li>새 리스트를 만들고 이름을 <b>'식권'</b>으로 설정해요.</li>
+      <li>이후 식당도 같은 리스트에 저장해요.</li>
+    </ol>
+  </details>
+  <div id="filters"></div>
+  <button class="f-clear" id="f-clear" onclick="clearFilters()">필터 초기화</button>
+  <div class="rest-toolbar">
+    <div class="rest-count" id="rest-count"></div>
+    <div class="sbar" id="sbar">
+      <div class="sfield">
+        <button class="sbtn" type="button" aria-label="검색" onclick="toggleSearch(true)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg></button>
+        <input id="rest-search" placeholder="식당명, 메뉴, 위치" oninput="saveReset(true);renderRest()" autocomplete="off">
+        <button class="sclose" type="button" onclick="toggleSearch(false)">닫기</button>
+      </div>
+    </div>
+  </div>
+  <div class="rest-grid" id="rest-grid"></div>
+</div>
+
+
+<!-- 공유사항 -->
+<div id="page-share" class="page">
+  <div class="pg-title">💬 공유사항</div>
+  <div class="pg-sub">팀원 누구나 글을 올리고 함께 볼 수 있어요</div>
+  <div class="share-top">
+    <a class="intra-link" href="https://sonotrinitygroup.com/groupware/layout/board_BoardList.do?CLSYS=Board&amp;CLMD=user&amp;boardType=Normal&amp;CLBIZ=Board&amp;folderID=2103&amp;menuCode=BoardTway" target="_blank" rel="noopener">🏢 사내 공지 바로가기</a>
+    <button class="share-write" onclick="openShareModal()">✏️ 글쓰기</button>
+  </div>
+  <div style="font-size:13px;color:var(--g400);margin:-4px 0 12px" id="share-count"></div>
+  <div id="share-list"></div>
+
+  <details class="share-pinned">
+    <summary>📌 신사옥 이전 공지 3건 (원본 PDF 포함)</summary>
+
+
+  <!-- 공지 1 -->
+  <div class="notice-card">
+    <div class="notice-header">
+      <span class="notice-badge" style="background:#fff7ed;color:#9a3412">1차 공지</span>
+      <div>
+        <div class="notice-title">소노트리니티그룹 신사옥 이전 안내</div>
+        <div class="notice-date">2026년 봄 · 강서구 마곡중앙로 143</div>
+      </div>
+    </div>
+    <div class="notice-body">
+      <strong>그룹사명 변경</strong>
+      <ul>
+        <li>기존 대명소노그룹 → <strong>SONO TRINITY GROUP</strong></li>
+        <li>신사옥명: <strong>소노트리니티 커먼스</strong> (지상13층 / 지하7층)</li>
+        <li>위치: 강서구 마곡중앙로 143 (마곡나루역 인근)</li>
+        <li>근무인원: 약 1,298명</li>
+      </ul>
+      <strong>층별 구성 (주요)</strong>
+      <ul>
+        <li>1F: 소노트리니티 커먼스 (웰컴데스크, 캣플레이그라운드, 소노펫)</li>
+        <li>2F: 가든커먼스 (플라워플로우, 더체크인, 더북눅)</li>
+        <li>3~13F: 업무공간 (E·W·S·N 4방향 구성)</li>
+        <li>4F: 트리니티항공 학과장·교육실 (CBT/IPT/학과장 01~06)</li>
+        <li>5F: 트리니티항공 운항표준 등 운항팀</li>
+        <li>B2: 르웨스트 스퀘어 (소매/식당가)</li>
+      </ul>
+      <strong>이사 일정</strong>
+      <ul>
+        <li>1차 (소노인터내셔널 등): 4월 26일 신사옥 출근</li>
+        <li>2차 (트리니티항공·에어서비스): 5월 4일 신사옥 출근</li>
+        <li>2차 정상근무: 5월 6일(수)부터</li>
+      </ul>
+    </div>
+    <button class="notice-dl" onclick="dlPDF('notice1')">📎 원본 공지 다운로드</button>
+  </div>
+
+  <!-- 공지 2 -->
+  <div class="notice-card">
+    <div class="notice-header">
+      <span class="notice-badge" style="background:#eff6ff;color:#1e40af">2차 공지</span>
+      <div>
+        <div class="notice-title">소노트리니티 커먼스 운영안내</div>
+        <div class="notice-date">신사옥 이전 후 운영 기준</div>
+      </div>
+    </div>
+    <div class="notice-body">
+      <strong>시차 출퇴근제 (5월 1일부터)</strong>
+      <ul>
+        <li>A조: 출근 07:00 / 퇴근 16:00 (쉼데이 17:00)</li>
+        <li>B조: 출근 08:00 / 퇴근 17:00 (쉼데이 18:00)</li>
+        <li>C조: 출근 09:30 / 퇴근 18:30 (쉼데이 19:30)</li>
+        <li>스케줄 변경 주기: 1개월 단위</li>
+      </ul>
+      <strong>점심 식사시간 2부제</strong>
+      <ul>
+        <li>2분기(4~6월): 1부 11:30~12:30 (9~13층) / 2부 12:00~13:00 (3~8층)</li>
+        <li>3분기(7~9월): 반대로 적용</li>
+      </ul>
+      <strong>주차장</strong>
+      <ul>
+        <li>르웨스트 스퀘어 B3~B7 (임직원 배정 B5~B6)</li>
+        <li>소노트리니티 커먼스 배정: 295대</li>
+        <li>주차 요금: 월 77,000원 / 이용 가능일: 5월 1일부터</li>
+      </ul>
+      <strong>신규 사원증·명함</strong>
+      <ul>
+        <li>사원증: 신사옥 출근일 오전 7~7:30 이후 2층 가든커먼스에서 수령</li>
+        <li>명함: 그룹사명·법인명·메일주소·본사주소·디자인 레이아웃 변경</li>
+        <li>기존 사원증 및 명함 자체 폐기</li>
+      </ul>
+    </div>
+    <button class="notice-dl" onclick="dlPDF('notice2')">📎 원본 공지 다운로드</button>
+  </div>
+
+  <!-- 공지 3 -->
+  <div class="notice-card">
+    <div class="notice-header">
+      <span class="notice-badge" style="background:#f0fdf4;color:#166534">3차 공지</span>
+      <div>
+        <div class="notice-title">소노트리니티 커먼스 문화 규정안내</div>
+        <div class="notice-date">복장·신발·회의실·OA존 이용 기준</div>
+      </div>
+    </div>
+    <div class="notice-body">
+      <strong>근무 복장 기준</strong>
+      <ul>
+        <li>일상 근무: 편안하고 단정한 복장 (티셔츠·슬랙스·스니커즈 등)</li>
+        <li>공식 상황: 비즈니스 포멀/세미포멀</li>
+        <li>회장·경영진·상위직책자 보고 시 재킷 착용 의무 아님</li>
+      </ul>
+      <strong>신발 - 실내화 착용 규정 [중요]</strong>
+      <ul>
+        <li>실내 업무공간: <strong>슬리퍼형 실내화 필수</strong> (크록스 스타일 포함)</li>
+        <li>운동화·구두 등 외부 신발은 실내화로 사용 불가</li>
+        <li>그린존: 실내화 필수 / 블루존: 실내화 또는 실외화 / 레드존: 실외화 필수</li>
+        <li>위반 시 패널티 부여</li>
+      </ul>
+      <strong>슈락커 (Shoe Lockers)</strong>
+      <ul>
+        <li>부서별 구역 지정 배정 (자율 배정)</li>
+        <li>신발 외 물품(음식물·가방 등) 보관 금지</li>
+        <li>귀중품 보관 금지 및 자율 관리</li>
+        <li>분기별 정기 위생점검 실시</li>
+      </ul>
+      <strong>회의실 이용</strong>
+      <ul>
+        <li>4인실 이상: 그룹웨어 예약 시스템 (당일 자동승인)</li>
+        <li>12층 커먼스홀·커먼스포럼: 소노인터내셔널 총무 연락</li>
+        <li>4층 학과장: <strong>트리니티항공 총무 연락</strong></li>
+        <li>Focus Booth(1인): 자율 이용</li>
+        <li>공식 회의 가능시간: 09:00~16:00</li>
+      </ul>
+      <strong>브레이크룸 이용</strong>
+      <ul>
+        <li>간식류·냉장고·정수기·전자레인지·제빙기·종이컵 구비</li>
+        <li>근무시간 중 전자레인지 사용 금지</li>
+        <li>식사시간 한해 간편식 이용 가능</li>
+      </ul>
+      <strong>OA존 통합운영</strong>
+      <ul>
+        <li>복합기·세단기·이면지·공용 휴지통·복사용지 위치</li>
+        <li>흑백 출력 원칙 / 컬러 필요 시 업무연락</li>
+        <li>OA부스 내 공용물품은 OA존에서만 사용 (개인자리 사용 금지)</li>
+      </ul>
+    </div>
+    <button class="notice-dl" onclick="dlPDF('notice3')">📎 원본 공지 다운로드</button>
+  </div>
+
+
+  </details>
+</div>
+
+<!-- 학과장 -->
+<div id="page-instructor" class="page">
+  <div class="pg-title">4층 학과장 정보</div>
+  <div class="pg-sub">학과장 수용 인원 및 통합 운영 안내</div>
+
+  <!-- 핵심 안내 -->
+  <div style="background:#fff7ed;border:1.5px solid #fed7aa;border-radius:12px;padding:14px 16px;margin-bottom:20px;font-size:13px;color:#9a3412;font-weight:600;line-height:1.7">
+    ✅ 학과장 4·5·6호는 <strong>분리 및 통합 모두 가능</strong>합니다<br>
+    📌 통합 시 최대 <strong>78석</strong> (26+22+30) 사용 가능
+  </div>
+
+  <!-- CBT 교육실 -->
+  <div class="cap-section">
+    <div class="cap-section-title">🖥️ CBT 교육실</div>
+    <div class="cap-grid">
+      <div class="cap-card" style="border-color:#86efac"><div class="cap-label">CBT 01</div><div class="cap-val">24</div><div class="cap-unit">석</div></div>
+      <div class="cap-card" style="border-color:#86efac"><div class="cap-label">CBT 02</div><div class="cap-val">24</div><div class="cap-unit">석</div></div>
+      <div class="cap-card" style="border-color:#86efac"><div class="cap-label">CBT 03</div><div class="cap-val">32</div><div class="cap-unit">석</div></div>
+      <div class="cap-card" style="border-color:#86efac"><div class="cap-label">CBT 04</div><div class="cap-val">40</div><div class="cap-unit">석</div></div>
+    </div>
+  </div>
+
+  <!-- 학과장실 -->
+  <div class="cap-section">
+    <div class="cap-section-title">👨‍✈️ 학과장실 <span style="font-size:11px;font-weight:400;color:var(--g600)">총 6개실</span></div>
+    <div class="cap-grid">
+      <div class="cap-card" style="border-color:#fdba74"><div class="cap-label">학과장 01</div><div class="cap-val">24</div><div class="cap-unit">석</div></div>
+      <div class="cap-card" style="border-color:#fdba74"><div class="cap-label">학과장 02</div><div class="cap-val">22</div><div class="cap-unit">석</div></div>
+      <div class="cap-card" style="border-color:#fdba74"><div class="cap-label">학과장 03</div><div class="cap-val">22</div><div class="cap-unit">석</div></div>
+    </div>
+    <div style="margin:10px 0 6px;font-size:11px;font-weight:600;color:#065f46;background:#ecfdf5;border:1.5px solid #6ee7b7;border-radius:8px;padding:6px 12px;display:inline-block">
+      ✦ 아래 3개실 분리·통합 가능
+    </div>
+    <div class="cap-grid">
+      <div class="cap-card" style="border-color:#6ee7b7;background:#f0fdf4"><div class="cap-label">학과장 04</div><div class="cap-val" style="color:#065f46">26</div><div class="cap-unit">석</div></div>
+      <div class="cap-card" style="border-color:#6ee7b7;background:#f0fdf4"><div class="cap-label">학과장 05</div><div class="cap-val" style="color:#065f46">22</div><div class="cap-unit">석</div></div>
+      <div class="cap-card" style="border-color:#6ee7b7;background:#f0fdf4"><div class="cap-label">학과장 06</div><div class="cap-val" style="color:#065f46">30</div><div class="cap-unit">석</div></div>
+    </div>
+  </div>
+
+  <!-- 위험물 학과장 -->
+  <div class="cap-section">
+    <div class="cap-section-title">⚠️ 위험물 학과장</div>
+    <div class="cap-grid">
+      <div class="cap-card" style="border-color:#f87171"><div class="cap-label">위험물 학과장</div><div class="cap-val">30</div><div class="cap-unit">석</div></div>
+    </div>
+  </div>
+
+  <!-- 배치도 -->
+  <div class="floor-img-wrap" style="margin-top:20px">
+    <div style="font-size:13px;font-weight:600;color:var(--navy);margin-bottom:4px">4층 배치도</div>
+    <div class="zoom-badge" style="margin-bottom:10px">🔍 도면을 누르면 크게 볼 수 있어요 (좌우로 밀어서 이동)</div>
+    <div class="plan-scroll"><svg id="plan4" viewBox="0 0 1600 590" xmlns="http://www.w3.org/2000/svg" onclick="openPlanZoom()" role="img" aria-label="4층 배치도">
+<defs><pattern id="hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="#f3eeeb"/><line x1="0" y1="0" x2="0" y2="10" stroke="#e1d8d3" stroke-width="3"/></pattern></defs>
+<rect x="0" y="0" width="1600" height="590" rx="0" fill="#ffffff" stroke="#ffffff" stroke-width="0" />
+<rect x="6" y="6" width="86" height="200" rx="6" fill="#f6f1ee" stroke="#d9cfc9" stroke-width="1.5" />
+<text x="49" y="120" font-size="17" font-weight="700" fill="#7d706d" text-anchor="middle">창고</text>
+<text x="49" y="186" font-size="16" font-weight="700" fill="#7d706d" text-anchor="middle">브리핑룸</text>
+<rect x="98" y="6" width="166" height="200" rx="6" fill="#e3f3e8" stroke="#b9dcc5" stroke-width="1.5" />
+<text x="181" y="100" font-size="22" font-weight="700" fill="#3b3234" text-anchor="middle">CBT 01</text>
+<text x="181" y="130" font-size="17" font-weight="800" fill="#3f7a56" text-anchor="middle">24석</text>
+<rect x="270" y="6" width="166" height="200" rx="6" fill="#e3f3e8" stroke="#b9dcc5" stroke-width="1.5" />
+<text x="353" y="100" font-size="22" font-weight="700" fill="#3b3234" text-anchor="middle">CBT 02</text>
+<text x="353" y="130" font-size="17" font-weight="800" fill="#3f7a56" text-anchor="middle">24석</text>
+<rect x="442" y="6" width="166" height="200" rx="6" fill="#e3f3e8" stroke="#b9dcc5" stroke-width="1.5" />
+<text x="525" y="100" font-size="22" font-weight="700" fill="#3b3234" text-anchor="middle">CBT 03</text>
+<text x="525" y="130" font-size="17" font-weight="800" fill="#3f7a56" text-anchor="middle">32석</text>
+<rect x="614" y="6" width="166" height="200" rx="6" fill="#e3f3e8" stroke="#b9dcc5" stroke-width="1.5" />
+<text x="697" y="100" font-size="22" font-weight="700" fill="#3b3234" text-anchor="middle">CBT 04</text>
+<text x="697" y="130" font-size="17" font-weight="800" fill="#3f7a56" text-anchor="middle">40석</text>
+<rect x="786" y="6" width="165" height="200" rx="6" fill="#fde9dc" stroke="#f2c9ae" stroke-width="1.5" />
+<text x="868" y="112" font-size="21" font-weight="700" fill="#3b3234" text-anchor="middle">IPT 01</text>
+<rect x="957" y="6" width="62" height="200" rx="6" fill="#fde9dc" stroke="#f2c9ae" stroke-width="1.5" />
+<text x="988" y="112" font-size="19" font-weight="700" fill="#3b3234" text-anchor="middle">CBS</text>
+<rect x="1025" y="6" width="165" height="200" rx="6" fill="#fde9dc" stroke="#f2c9ae" stroke-width="1.5" />
+<text x="1107" y="112" font-size="21" font-weight="700" fill="#3b3234" text-anchor="middle">IPT 02</text>
+<rect x="1198" y="6" width="396" height="200" rx="10" fill="#fbf8fd" stroke="#e3d9ee" stroke-width="1.5" />
+<text x="1400" y="98" font-size="26" font-weight="800" fill="#5b4a78" text-anchor="middle">교관실</text>
+<rect x="1245" y="30" width="34" height="36" rx="5" fill="#e6dcf6" stroke="#c9b6ea" stroke-width="1.2" />
+<text x="1262" y="45" font-size="11" font-weight="800" fill="#4a3a6a" text-anchor="middle">4-1</text>
+<text x="1262" y="59" font-size="10" font-weight="600" fill="#4a3a6a" text-anchor="middle">교관</text>
+<rect x="1245" y="70" width="34" height="36" rx="5" fill="#e6dcf6" stroke="#c9b6ea" stroke-width="1.2" />
+<text x="1262" y="85" font-size="11" font-weight="800" fill="#4a3a6a" text-anchor="middle">4-2</text>
+<text x="1262" y="99" font-size="10" font-weight="600" fill="#4a3a6a" text-anchor="middle">교관</text>
+<rect x="1281" y="70" width="34" height="36" rx="5" fill="#e6dcf6" stroke="#c9b6ea" stroke-width="1.2" />
+<text x="1298" y="85" font-size="11" font-weight="800" fill="#4a3a6a" text-anchor="middle">4-7</text>
+<text x="1298" y="99" font-size="10" font-weight="600" fill="#4a3a6a" text-anchor="middle">교관</text>
+<rect x="1245" y="110" width="34" height="36" rx="5" fill="#e6dcf6" stroke="#c9b6ea" stroke-width="1.2" />
+<text x="1262" y="125" font-size="11" font-weight="800" fill="#4a3a6a" text-anchor="middle">4-3</text>
+<text x="1262" y="139" font-size="10" font-weight="600" fill="#4a3a6a" text-anchor="middle">교관</text>
+<rect x="1281" y="110" width="34" height="36" rx="5" fill="#e6dcf6" stroke="#c9b6ea" stroke-width="1.2" />
+<text x="1298" y="125" font-size="11" font-weight="800" fill="#4a3a6a" text-anchor="middle">4-6</text>
+<text x="1298" y="139" font-size="10" font-weight="600" fill="#4a3a6a" text-anchor="middle">교관</text>
+<rect x="1245" y="150" width="34" height="36" rx="5" fill="#e6dcf6" stroke="#c9b6ea" stroke-width="1.2" />
+<text x="1262" y="165" font-size="11" font-weight="800" fill="#4a3a6a" text-anchor="middle">4-4</text>
+<text x="1262" y="179" font-size="10" font-weight="600" fill="#4a3a6a" text-anchor="middle">교관</text>
+<rect x="1281" y="150" width="34" height="36" rx="5" fill="#e6dcf6" stroke="#c9b6ea" stroke-width="1.2" />
+<text x="1298" y="165" font-size="11" font-weight="800" fill="#4a3a6a" text-anchor="middle">4-5</text>
+<text x="1298" y="179" font-size="10" font-weight="600" fill="#4a3a6a" text-anchor="middle">교관</text>
+<rect x="1366" y="150" width="34" height="36" rx="5" fill="#e6dcf6" stroke="#c9b6ea" stroke-width="1.2" />
+<text x="1383" y="165" font-size="11" font-weight="800" fill="#4a3a6a" text-anchor="middle">4-8</text>
+<text x="1383" y="179" font-size="10" font-weight="600" fill="#4a3a6a" text-anchor="middle">교관</text>
+<rect x="1402" y="150" width="34" height="36" rx="5" fill="#e6dcf6" stroke="#c9b6ea" stroke-width="1.2" />
+<text x="1419" y="165" font-size="11" font-weight="800" fill="#4a3a6a" text-anchor="middle">4-9</text>
+<text x="1419" y="179" font-size="10" font-weight="600" fill="#4a3a6a" text-anchor="middle">교관</text>
+<rect x="6" y="212" width="777" height="38" rx="0" fill="#fbe6ea" stroke="#fbe6ea" stroke-width="0" />
+<rect x="783" y="212" width="807" height="38" rx="0" fill="#e0f2f5" stroke="#e0f2f5" stroke-width="0" />
+<rect x="6" y="328" width="777" height="38" rx="0" fill="#e0f2f5" stroke="#e0f2f5" stroke-width="0" />
+<rect x="783" y="328" width="807" height="38" rx="0" fill="#fbe6ea" stroke="#fbe6ea" stroke-width="0" />
+<circle cx="653" cy="225" r="15" fill="#dba39b"/>
+<text x="653" y="232" font-size="19" font-weight="900" fill="#3b3234" text-anchor="middle">W</text>
+<circle cx="962" cy="225" r="15" fill="#dba39b"/>
+<text x="962" y="232" font-size="19" font-weight="900" fill="#3b3234" text-anchor="middle">N</text>
+<circle cx="653" cy="343" r="15" fill="#dba39b"/>
+<text x="653" y="350" font-size="19" font-weight="900" fill="#3b3234" text-anchor="middle">S</text>
+<circle cx="962" cy="343" r="15" fill="#dba39b"/>
+<text x="962" y="350" font-size="19" font-weight="900" fill="#3b3234" text-anchor="middle">E</text>
+<rect x="8" y="252" width="72" height="76" rx="6" fill="#f6f1ee" stroke="#d9cfc9" stroke-width="1.5" />
+<text x="44" y="285" font-size="13" font-weight="600" fill="#7d706d" text-anchor="middle">Break</text>
+<text x="44" y="301" font-size="13" font-weight="600" fill="#7d706d" text-anchor="middle">Room 2</text>
+<rect x="95" y="252" width="85" height="37" rx="6" fill="#eef1f6" stroke="#d9cfc9" stroke-width="1.5" />
+<text x="137" y="276" font-size="14" font-weight="600" fill="#6a7690" text-anchor="middle">Toilet M</text>
+<rect x="95" y="289" width="85" height="39" rx="6" fill="#eef1f6" stroke="#d9cfc9" stroke-width="1.5" />
+<text x="137" y="314" font-size="14" font-weight="600" fill="#6a7690" text-anchor="middle">Toilet W</text>
+<rect x="182" y="252" width="394" height="76" rx="6" fill="url(#hatch)" stroke="#e1d8d3" stroke-width="1.5" />
+<rect x="578" y="252" width="50" height="50" rx="6" fill="#e8eaee" stroke="#d9cfc9" stroke-width="1.5" />
+<text x="603" y="282" font-size="14" font-weight="700" fill="#6a7690" text-anchor="middle">E/V</text>
+<text x="654" y="284" font-size="13" font-weight="700" fill="#a6948f" text-anchor="middle">▲</text>
+<text x="654" y="300" font-size="14" font-weight="800" fill="#7d706d" text-anchor="middle">ENT</text>
+<text x="654" y="316" font-size="13" font-weight="700" fill="#a6948f" text-anchor="middle">▼</text>
+<rect x="680" y="252" width="50" height="76" rx="6" fill="#e8eaee" stroke="#d9cfc9" stroke-width="1.5" />
+<text x="705" y="294" font-size="14" font-weight="700" fill="#6a7690" text-anchor="middle">E/V</text>
+<rect x="732" y="252" width="102" height="26" rx="6" fill="#f6f1ee" stroke="#d9cfc9" stroke-width="1.5" />
+<text x="783" y="271" font-size="14" font-weight="600" fill="#7d706d" text-anchor="middle">창고</text>
+<rect x="732" y="280" width="50" height="48" rx="6" fill="#fbf0c9" stroke="#ecd98c" stroke-width="1.5" />
+<text x="757" y="300" font-size="10.5" font-weight="700" fill="#6b5a1c" text-anchor="middle">프로젝트룸</text>
+<text x="757" y="316" font-size="12" font-weight="800" fill="#6b5a1c" text-anchor="middle">03</text>
+<rect x="784" y="280" width="50" height="48" rx="6" fill="#fbf0c9" stroke="#ecd98c" stroke-width="1.5" />
+<text x="809" y="300" font-size="10.5" font-weight="700" fill="#6b5a1c" text-anchor="middle">프로젝트룸</text>
+<text x="809" y="316" font-size="12" font-weight="800" fill="#6b5a1c" text-anchor="middle">04</text>
+<rect x="836" y="252" width="48" height="26" rx="6" fill="url(#hatch)" stroke="#e1d8d3" stroke-width="1.5" />
+<rect x="836" y="280" width="48" height="48" rx="6" fill="#e8eaee" stroke="#d9cfc9" stroke-width="1.5" />
+<text x="860" y="309" font-size="14" font-weight="700" fill="#6a7690" text-anchor="middle">E/V</text>
+<text x="910" y="284" font-size="13" font-weight="700" fill="#a6948f" text-anchor="middle">▲</text>
+<text x="910" y="300" font-size="14" font-weight="800" fill="#7d706d" text-anchor="middle">ENT</text>
+<text x="910" y="316" font-size="13" font-weight="700" fill="#a6948f" text-anchor="middle">▼</text>
+<rect x="938" y="252" width="50" height="26" rx="6" fill="url(#hatch)" stroke="#e1d8d3" stroke-width="1.5" />
+<rect x="938" y="280" width="50" height="48" rx="6" fill="#e8eaee" stroke="#d9cfc9" stroke-width="1.5" />
+<text x="963" y="309" font-size="14" font-weight="700" fill="#6a7690" text-anchor="middle">E/V</text>
+<rect x="990" y="252" width="392" height="76" rx="6" fill="url(#hatch)" stroke="#e1d8d3" stroke-width="1.5" />
+<rect x="1384" y="252" width="86" height="37" rx="6" fill="#eef1f6" stroke="#d9cfc9" stroke-width="1.5" />
+<text x="1427" y="276" font-size="14" font-weight="600" fill="#6a7690" text-anchor="middle">Toilet M</text>
+<rect x="1384" y="289" width="86" height="39" rx="6" fill="#eef1f6" stroke="#d9cfc9" stroke-width="1.5" />
+<text x="1427" y="314" font-size="14" font-weight="600" fill="#6a7690" text-anchor="middle">Toilet W</text>
+<rect x="1331" y="238" width="139" height="13" rx="3" fill="#f6f1ee" stroke="#e1d8d3" stroke-width="1" />
+<text x="1352" y="249" font-size="11" font-weight="700" fill="#7d706d" text-anchor="middle">OA</text>
+<rect x="1211" y="328" width="259" height="13" rx="3" fill="#f6f1ee" stroke="#e1d8d3" stroke-width="1" />
+<text x="1237" y="339" font-size="11" font-weight="700" fill="#7d706d" text-anchor="middle">OA</text>
+<rect x="1486" y="252" width="104" height="76" rx="6" fill="#f6f1ee" stroke="#d9cfc9" stroke-width="1.5" />
+<text x="1538" y="285" font-size="13" font-weight="600" fill="#7d706d" text-anchor="middle">Break</text>
+<text x="1538" y="301" font-size="13" font-weight="600" fill="#7d706d" text-anchor="middle">Room 1</text>
+<rect x="10" y="372" width="150" height="176" rx="6" fill="#eaf6ee" stroke="#a9d6b8" stroke-width="1.5" />
+<text x="85.0" y="450" font-size="19" font-weight="700" fill="#3b3234" text-anchor="middle">학과장 06</text>
+<text x="85.0" y="478" font-size="17" font-weight="800" fill="#2f7a4d" text-anchor="middle">30석</text>
+<rect x="166" y="372" width="129" height="176" rx="6" fill="#eaf6ee" stroke="#a9d6b8" stroke-width="1.5" />
+<text x="230.5" y="450" font-size="19" font-weight="700" fill="#3b3234" text-anchor="middle">학과장 05</text>
+<text x="230.5" y="478" font-size="17" font-weight="800" fill="#2f7a4d" text-anchor="middle">22석</text>
+<rect x="301" y="372" width="149" height="176" rx="6" fill="#eaf6ee" stroke="#a9d6b8" stroke-width="1.5" />
+<text x="375.5" y="450" font-size="19" font-weight="700" fill="#3b3234" text-anchor="middle">학과장 04</text>
+<text x="375.5" y="478" font-size="17" font-weight="800" fill="#2f7a4d" text-anchor="middle">26석</text>
+<rect x="456" y="372" width="131" height="176" rx="6" fill="#e6eaf9" stroke="#c4cdee" stroke-width="1.5" />
+<text x="521.5" y="450" font-size="19" font-weight="700" fill="#3b3234" text-anchor="middle">학과장 03</text>
+<text x="521.5" y="478" font-size="17" font-weight="800" fill="#3a6a9a" text-anchor="middle">22석</text>
+<rect x="593" y="372" width="131" height="176" rx="6" fill="#e6eaf9" stroke="#c4cdee" stroke-width="1.5" />
+<text x="658.5" y="450" font-size="19" font-weight="700" fill="#3b3234" text-anchor="middle">학과장 02</text>
+<text x="658.5" y="478" font-size="17" font-weight="800" fill="#3a6a9a" text-anchor="middle">22석</text>
+<rect x="730" y="372" width="132" height="176" rx="6" fill="#e6eaf9" stroke="#c4cdee" stroke-width="1.5" />
+<text x="796.0" y="450" font-size="19" font-weight="700" fill="#3b3234" text-anchor="middle">학과장 01</text>
+<text x="796.0" y="478" font-size="17" font-weight="800" fill="#3a6a9a" text-anchor="middle">24석</text>
+<path d="M14 556 H452" stroke="#7fc79a" stroke-width="3" stroke-linecap="round"/>
+<rect x="70" y="541" width="330" height="30" rx="15" fill="#ffffff" stroke="#7fc79a" stroke-width="2" />
+<text x="235" y="562" font-size="15" font-weight="800" fill="#2f7a4d" text-anchor="middle">학과장 04·05·06  분리 · 통합 가능</text>
+<rect x="870" y="372" width="168" height="176" rx="6" fill="#fbe3e3" stroke="#efb4b4" stroke-width="1.5" />
+<text x="954" y="448" font-size="19" font-weight="700" fill="#3b3234" text-anchor="middle">위험물 학과장</text>
+<text x="954" y="478" font-size="17" font-weight="800" fill="#b3433f" text-anchor="middle">30석</text>
+<rect x="1042" y="372" width="99" height="176" rx="6" fill="#e6eaf9" stroke="#c4cdee" stroke-width="1.5" />
+<text x="1091" y="450" font-size="17" font-weight="700" fill="#3b3234" text-anchor="middle">위촉심사실</text>
+<rect x="1145" y="372" width="82" height="176" rx="6" fill="#fbf0c9" stroke="#ecd98c" stroke-width="1.5" />
+<text x="1186" y="440" font-size="15" font-weight="700" fill="#6b5a1c" text-anchor="middle">프로젝트룸</text>
+<text x="1186" y="464" font-size="16" font-weight="800" fill="#6b5a1c" text-anchor="middle">02</text>
+<rect x="1238" y="376" width="36" height="31" rx="5" fill="#e6dcf6" stroke="#c9b6ea" stroke-width="1.2" />
+<text x="1256" y="389" font-size="10.5" font-weight="800" fill="#4a3a6a" text-anchor="middle">4-15</text>
+<text x="1256" y="401" font-size="9" font-weight="600" fill="#4a3a6a" text-anchor="middle">프로젝트</text>
+<rect x="1276" y="376" width="36" height="31" rx="5" fill="#e6dcf6" stroke="#c9b6ea" stroke-width="1.2" />
+<text x="1294" y="389" font-size="10.5" font-weight="800" fill="#4a3a6a" text-anchor="middle">4-10</text>
+<text x="1294" y="401" font-size="9" font-weight="600" fill="#4a3a6a" text-anchor="middle">프로젝트</text>
+<rect x="1238" y="410" width="36" height="31" rx="5" fill="#e6dcf6" stroke="#c9b6ea" stroke-width="1.2" />
+<text x="1256" y="423" font-size="10.5" font-weight="800" fill="#4a3a6a" text-anchor="middle">4-16</text>
+<text x="1256" y="435" font-size="9" font-weight="600" fill="#4a3a6a" text-anchor="middle">프로젝트</text>
+<rect x="1276" y="410" width="36" height="31" rx="5" fill="#e6dcf6" stroke="#c9b6ea" stroke-width="1.2" />
+<text x="1294" y="423" font-size="10.5" font-weight="800" fill="#4a3a6a" text-anchor="middle">4-11</text>
+<text x="1294" y="435" font-size="9" font-weight="600" fill="#4a3a6a" text-anchor="middle">프로젝트</text>
+<rect x="1238" y="444" width="36" height="31" rx="5" fill="#e6dcf6" stroke="#c9b6ea" stroke-width="1.2" />
+<text x="1256" y="457" font-size="10.5" font-weight="800" fill="#4a3a6a" text-anchor="middle">4-17</text>
+<text x="1256" y="469" font-size="9" font-weight="600" fill="#4a3a6a" text-anchor="middle">프로젝트</text>
+<rect x="1276" y="444" width="36" height="31" rx="5" fill="#e6dcf6" stroke="#c9b6ea" stroke-width="1.2" />
+<text x="1294" y="457" font-size="10.5" font-weight="800" fill="#4a3a6a" text-anchor="middle">4-12</text>
+<text x="1294" y="469" font-size="9" font-weight="600" fill="#4a3a6a" text-anchor="middle">프로젝트</text>
+<rect x="1238" y="478" width="36" height="31" rx="5" fill="#e6dcf6" stroke="#c9b6ea" stroke-width="1.2" />
+<text x="1256" y="491" font-size="10.5" font-weight="800" fill="#4a3a6a" text-anchor="middle">4-18</text>
+<text x="1256" y="503" font-size="9" font-weight="600" fill="#4a3a6a" text-anchor="middle">프로젝트</text>
+<rect x="1276" y="478" width="36" height="31" rx="5" fill="#e6dcf6" stroke="#c9b6ea" stroke-width="1.2" />
+<text x="1294" y="491" font-size="10.5" font-weight="800" fill="#4a3a6a" text-anchor="middle">4-13</text>
+<text x="1294" y="503" font-size="9" font-weight="600" fill="#4a3a6a" text-anchor="middle">프로젝트</text>
+<rect x="1238" y="512" width="36" height="31" rx="5" fill="#e6dcf6" stroke="#c9b6ea" stroke-width="1.2" />
+<text x="1256" y="525" font-size="10.5" font-weight="800" fill="#4a3a6a" text-anchor="middle">4-19</text>
+<text x="1256" y="537" font-size="9" font-weight="600" fill="#4a3a6a" text-anchor="middle">프로젝트</text>
+<rect x="1276" y="512" width="36" height="31" rx="5" fill="#e6dcf6" stroke="#c9b6ea" stroke-width="1.2" />
+<text x="1294" y="525" font-size="10.5" font-weight="800" fill="#4a3a6a" text-anchor="middle">4-14</text>
+<text x="1294" y="537" font-size="9" font-weight="600" fill="#4a3a6a" text-anchor="middle">프로젝트</text>
+<rect x="1318" y="372" width="114" height="176" rx="6" fill="#e8eaee" stroke="#cfd3dc" stroke-width="1.5" />
+<text x="1375" y="450" font-size="17" font-weight="700" fill="#4d566a" text-anchor="middle">서버실 02</text>
+<rect x="1436" y="372" width="154" height="176" rx="6" fill="#e8eaee" stroke="#cfd3dc" stroke-width="1.5" />
+<text x="1513" y="450" font-size="17" font-weight="700" fill="#4d566a" text-anchor="middle">서버실 01</text>
+</svg></div>
+  </div>
+</div>
+</div>
+
+</div>
+<div class="tooltip" id="tooltip"></div>
+<div class="sig-mark">sunga kim</div>
+
+<script>
+
+// ===== 한국 공휴일 =====
+const HOLIDAYS = {
+  '2025-01-01':'신정','2025-01-28':'설날','2025-01-29':'설날','2025-01-30':'설날',
+  '2025-03-01':'삼일절','2025-05-05':'어린이날','2025-05-06':'어린이날 대체',
+  '2025-05-15':'부처님오신날','2025-06-06':'현충일','2025-08-15':'광복절',
+  '2025-10-03':'개천절','2025-10-05':'추석','2025-10-06':'추석','2025-10-07':'추석',
+  '2025-10-08':'대체공휴일','2025-10-09':'한글날','2025-12-25':'크리스마스',
+  '2026-01-01':'신정','2026-01-28':'설날','2026-01-29':'설날','2026-01-30':'설날',
+  '2026-03-01':'삼일절','2026-05-05':'어린이날','2026-05-25':'부처님오신날',
+  '2026-06-06':'현충일','2026-08-15':'광복절','2026-09-24':'추석','2026-09-25':'추석',
+  '2026-09-26':'추석','2026-10-03':'개천절','2026-10-09':'한글날','2026-12-25':'크리스마스',
+  '2027-01-01':'신정','2027-01-15':'설날','2027-01-16':'설날','2027-01-17':'설날',
+  '2027-03-01':'삼일절','2027-05-05':'어린이날','2027-05-13':'부처님오신날',
+  '2027-06-06':'현충일','2027-08-15':'광복절','2027-10-03':'개천절',
+  '2027-10-14':'추석','2027-10-15':'추석','2027-10-16':'추석','2027-10-09':'한글날',
+  '2027-12-25':'크리스마스'
+};
+function getHoliday(ds){return HOLIDAYS[ds]||null;}
+
+function setTitle(t){
+  var inp=document.getElementById('m-title');
+  if(inp) inp.value=t;
+  // 버튼 스타일 업데이트
+  var btns=document.querySelectorAll('.modal .modal-field button');
+  btns.forEach(function(b){
+    var active=b.textContent===t;
+    b.style.background=active?'var(--navy)':'#fff';
+    b.style.color=active?'#fff':'var(--g600)';
+    b.style.borderColor=active?'var(--navy)':'var(--g200)';
+  });
+}
+// ===== RESTAURANT DATA =====
+const FOOD=[{"n":"에렉스 카페테리아","cat":"한식","place":"마곡나루 르웨스트","grp":"마곡나루 르웨스트","fl":"지하1층","price":8000,"menu":"8,000","addr":"마곡중앙로 143 (마곡동) 본동 지하1층"},{"n":"오제제 (마곡코엑스점)","cat":"일식","place":"마곡나루 르웨스트","grp":"마곡나루 르웨스트","fl":"지하2층","price":8000,"menu":"등심 돈카츠 16,000 / 안심 돈카츠 17,000","addr":"마곡중앙로 143 (마곡동) 지하2층"},{"n":"페이페이 (마곡코엑스점)","cat":"아시안식","place":"마곡나루 르웨스트","grp":"마곡나루 르웨스트","fl":"지하2층","price":8000,"menu":"양지 쌀국수 12,000","addr":"마곡중앙로 143 (마곡동) 지하 2층"},{"n":"제이스팟 (마곡점)","cat":"아시안식","place":"마곡나루 르웨스트","grp":"마곡나루 르웨스트","fl":"지하2층","price":8000,"menu":"런치우삼겹훠궈 16,500","addr":"마곡중앙로 143 (마곡동) 지하2층 208호(마곡동,르웨스트시티)"},{"n":"어부몽 (코엑스마곡점)","cat":"한식","place":"마곡나루 르웨스트","grp":"마곡나루 르웨스트","fl":"지하2층","price":8000,"menu":"고등어구이 15,000 / 꼬막비빔밥·제육볶음 13,000","addr":"마곡중앙로 143 (마곡동) 지하 2층"},{"n":"고아비순대","cat":"한식","place":"마곡나루 르웨스트","grp":"마곡나루 르웨스트","fl":"지하2층","price":8000,"menu":"수제순대국 11,000","addr":"마곡중앙로 143 (마곡동) 지하 2층","link":"https://naver.me/GGGDYvkx"},{"n":"고부대 (코엑스마곡점)","cat":"한식","place":"마곡나루 르웨스트","grp":"마곡나루 르웨스트","fl":"지하2층","price":8000,"menu":"미나리 부대찌개 13,000","addr":"마곡중앙로 143 (마곡동) 지하2층"},{"n":"크리스피프레시 (마곡코엑스점)","cat":"샐러드/포케","place":"마곡나루 르웨스트","grp":"마곡나루 르웨스트","fl":"지하2층","price":8000,"menu":"비프스테이크 샐러드 16,800","addr":"마곡중앙로143 르웨스트시티 지하2층","link":"https://naver.me/Ghb6jkNm"},{"n":"포르투7 (마곡코엑스점)","cat":"양식","place":"마곡나루 르웨스트","grp":"마곡나루 르웨스트","fl":"지하2층","price":8000,"menu":"씨푸드 스튜 파스타 21,800","addr":"마곡중앙로143 르웨스트시티 지하2층","link":"https://naver.me/FsRjhHyw"},{"n":"상해루 (코엑스 마곡점)","cat":"중식","place":"마곡나루 르웨스트","grp":"마곡나루 르웨스트","fl":"지하2층","price":8000,"menu":"유니 짜장면·짬뽕 10,000","addr":"마곡중앙로 143 (마곡동) 지하 2층"},{"n":"오근내10닭갈비","cat":"한식","place":"마곡나루 르웨스트","grp":"마곡나루 르웨스트","fl":"지하2층","price":8000,"menu":"닭갈비 16,000","addr":"마곡중앙로 143 (마곡동) 본동 지하2층 230,231호"},{"n":"밥플러스 (마곡케이스퀘어점)","cat":"한식","place":"마곡 케이스퀘어","grp":"마곡동 기타","fl":"지하2층","price":8000,"menu":"9,000","addr":"마곡중앙로 105-7 (마곡동) B동 지하2층 B213일부호","link":"https://naver.me/GIGfl7fO"},{"n":"버거리 (마곡나루역점)","cat":"햄버거","place":"두산더랜드타워","grp":"마곡나루역 주변","fl":"","price":8000,"menu":"트리플치즈버거 6,600 / SET 10,300","addr":"마곡서로152 A동 114호","link":"https://naver.me/FQVGX3wd"},{"n":"중식당 청가","cat":"중식","place":"두산더랜드타워","grp":"마곡나루역 주변","fl":"2층","price":8000,"menu":"해물자장면 7,000 / 삼선짬뽕 9,000","addr":"마곡서로 152 마곡동, 두산더랜드타워 B동 2층 203호"},{"n":"샐러디 (마곡나루역점)","cat":"샐러드/포케","place":"마곡나루역 푸르지오시티","grp":"마곡나루역 주변","fl":"1층","price":8000,"menu":"클래식 치킨 샌드위치 세트 8,400","addr":"서울 강서구 마곡중앙5로 6, 1층","link":"https://naver.me/GDaR9GtX"},{"n":"KFC (마곡나루)","cat":"햄버거","place":"마곡나루역 푸르지오시티","grp":"마곡나루역 주변","fl":"1층","price":8000,"menu":"","addr":"마곡중앙5로 6, 마곡나루역보타닉푸르지오시티 1층 KFC 마곡나루","link":"https://naver.me/FZ2x9guD"},{"n":"전주옥가마솥곰탕 (마곡나루본점)","cat":"한식","place":"마곡나루역 푸르지오시티","grp":"마곡나루역 주변","fl":"","price":8000,"menu":"한우전주곰탕 12,000","addr":"마곡중앙5로 6 (마곡동) 서관 B123호"},{"n":"달인대보칼국수 (본점)","cat":"한식","place":"마곡나루역 푸르지오시티","grp":"마곡나루역 주변","fl":"2층","price":8000,"menu":"원조칼국수 8,000 / 한우육회비빔밥 10,000","addr":"마곡중앙5로 6 2층 211호(마곡동)"},{"n":"등촌샤브칼국수 (마곡점)","cat":"한식","place":"마곡나루역 푸르지오시티","grp":"마곡나루역 주변","fl":"2층","price":8000,"menu":"버섯매운탕칼국수 11,000","addr":"마곡중앙5로 6 (마곡동) 2층","link":"https://naver.me/5S9Q5BYb"},{"n":"poke all day 포케&샐러드 (마곡나루역점)","cat":"샐러드/포케","place":"마곡나루역 푸르지오시티","grp":"마곡나루역 주변","fl":"2층","price":8000,"menu":"닭가슴살 밸런스박스 11,900","addr":"마곡중앙5로 6 2층 225호","link":"https://naver.me/FRLnlhnq"},{"n":"퀴즈노스 (마곡나루역점)","cat":"샐러드/포케","place":"마곡나루역 푸르지오시티","grp":"마곡나루역 주변","fl":"","price":8000,"menu":"트레디셔널 R 8,500 / M 12,000","addr":"마곡중앙5로 6 154호(마곡동, 마곡나루역 보타닉푸르지오시티)","link":"https://naver.me/FRLnDKMg"},{"n":"역전우동0410 (마곡나루역점)","cat":"한식","place":"마곡나루역 푸르지오시티","grp":"마곡나루역 주변","fl":"1층","price":8000,"menu":"옛날우동 4,500 / 역전돈까스 8,500","addr":"마곡중앙5로 6 1층 114호","link":"https://naver.me/xcnVMG4Y"},{"n":"차이나는감자탕","cat":"한식","place":"마곡나루역 푸르지오시티","grp":"마곡나루역 주변","fl":"","price":8000,"menu":"뼈해장국 11,000","addr":"마곡중앙5로 6 201호(마곡동, 마곡나루역보타닉푸르지오시티)","link":"https://naver.me/GFBh2HQS"},{"n":"우주공간 뭉티기 육회 (마곡나루 본점)","cat":"한식","place":"마곡나루역 푸르지오시티","grp":"마곡나루역 주변","fl":"1층","price":8000,"menu":"육회 비빔밥 12,000","addr":"마곡중앙5로 6 (마곡동) 서관 1층 136호 우주공간"},{"n":"츠키젠 (원그로브점)","cat":"일식","place":"마곡 원그로브","grp":"마곡 원그로브","fl":"지하1층","price":8000,"menu":"로스카츠 13,000 / 상로스카츠 16,000","addr":"공항대로 165 (마곡동) B동 지하1층 BE111호","link":"https://naver.me/5yWvZVI1"},{"n":"탄탄면공방 더블랙 (원그로브점)","cat":"아시안식","place":"마곡 원그로브","grp":"마곡 원그로브","fl":"지하1층","price":8000,"menu":"마제탄탄면 14,000 / 탄탄면 11,800","addr":"공항대로165 원그로브 B동 지하 1층 EB120호"},{"n":"삼청동샤브 (원그로브점)","cat":"한식","place":"마곡 원그로브","grp":"마곡 원그로브","fl":"1층","price":8000,"menu":"멸치샤브+우삼격 12,900","addr":"공항대로 165 (마곡동) A동 E109호 1층","link":"https://naver.me/5kxEFIEG"},{"n":"중앙해장 (원그로브점)","cat":"중식","place":"마곡 원그로브","grp":"마곡 원그로브","fl":"1층","price":8000,"menu":"한우 양선지 해장국 14,000 / 양지곰탕 16,000","addr":"공항대로 165 (마곡동) (마곡CP4)소재 원그로브 쇼핑몰 1층 E127-132호","link":"https://naver.me/5BcuUcjZ"},{"n":"만사부 (원그로브점)","cat":"한식","place":"마곡 원그로브","grp":"마곡 원그로브","fl":"","price":8000,"menu":"모든 만두전골 13,000","addr":"공항대로 165 (마곡동) 공항대로 165"},{"n":"가족회관 (원그로브점)","cat":"한식","place":"마곡 원그로브","grp":"마곡 원그로브","fl":"1층","price":8000,"menu":"전주비빔밥 12,000 / 돌솥비빔밥 13,000","addr":"공항대로 165 (마곡동) B1층 EB112호"},{"n":"페이홍러우 (원그로브점)","cat":"한식","place":"마곡 원그로브","grp":"마곡 원그로브","fl":"2층","price":8000,"menu":"유니짜장면 10,000 / 짬뽕 13,000","addr":"공항대로 165 (마곡동) 2층 E211-1호"},{"n":"딤딤섬 (원그로브점)","cat":"중식","place":"마곡 원그로브","grp":"마곡 원그로브","fl":"1층","price":8000,"menu":"차슈 덮밥 10,000 / 오리구이 덮밥 14,000","addr":"공항대로165 C동 1층 W109~W111호","link":"https://naver.me/FMTmNUyJ"},{"n":"더 레어 (원그로브점)","cat":"카페/디저트","place":"마곡 원그로브","grp":"마곡 원그로브","fl":"2층","price":8000,"menu":"마카롱 3,200","addr":"공항대로165 C동 2층 W219호"},{"n":"공탕 (원그로브점)","cat":"한식","place":"마곡 원그로브","grp":"마곡 원그로브","fl":"1층","price":8000,"menu":"돼지공탕(기본) 13,000 / 갈비공탕 16,000","addr":"공항대로165 1층 E103호"},{"n":"숙성도 (원그로브점)","cat":"한식","place":"마곡 원그로브","grp":"마곡 원그로브","fl":"1층","price":8000,"menu":"뼈등심 39,000 / 삼겹살 23,000","addr":"공항대로 165 (마곡동) 1층 E104호, 105호, 106호","link":"https://naver.me/FwjFeswI"},{"n":"을지깐깐 (원그로브점)","cat":"아시안식","place":"마곡 원그로브","grp":"마곡 원그로브","fl":"지하1층","price":8000,"menu":"소고기쌀국수 13,000 / 고기덮밥 14,000","addr":"공항대로165 지하1층 EB115호"},{"n":"유키모찌 (원그로브점)","cat":"카페/디저트","place":"마곡 원그로브","grp":"마곡 원그로브","fl":"1층","price":8000,"menu":"모찌 3,000~5,000","addr":"공항대로 165 (마곡동) 디동 1층 더블유108호","link":"https://naver.me/5r3c5gys"},{"n":"하우스오브디라이프스타일키친 (원그로브점)","cat":"양식","place":"마곡 원그로브","grp":"마곡 원그로브","fl":"1층","price":8000,"menu":"치킨스테이크로제파스타 28,000","addr":"공항대로 165 (마곡동) B1층 EB116, 117호","link":"https://naver.me/Gmby2Fqu"},{"n":"버거킹 (원그로브점)","cat":"햄버거","place":"마곡 원그로브","grp":"마곡 원그로브","fl":"지하1층","price":8000,"menu":"","addr":"공항대로 165 원그로브, 지하 1층 EB122호","link":"https://naver.me/FuzGwsRJ"},{"n":"스시마우 (원그로브점)","cat":"일식","place":"마곡 원그로브","grp":"마곡 원그로브","fl":"지하1층","price":8000,"menu":"한접시 1,700~9,900","addr":"공항대로 165 (마곡동) A동 지하1층 EB114"},{"n":"봉혜자네주방 (원그로브점)","cat":"한식","place":"마곡 원그로브","grp":"마곡 원그로브","fl":"1층","price":8000,"menu":"통낙지볶음(1인) 15,000","addr":"공항대로 165 (마곡동) A동 1층 E107(일부)호"},{"n":"랄라루들 (원그로브점)","cat":"아시안식","place":"마곡 원그로브","grp":"마곡 원그로브","fl":"1층","price":8000,"menu":"황두장면 9,000 / 닭곰탕반 13,000","addr":"공항대로 165 (마곡동) 원그로브 쇼핑몰 1층 이108호"},{"n":"고동경양 (원그로브점)","cat":"일식","place":"마곡 원그로브","grp":"마곡 원그로브","fl":"1층","price":8000,"menu":"시그니처 함박 13,500 / 문래 돈카츠 12,900","addr":"공항대로 165 (마곡동) A동 1층 E107(일부)호"},{"n":"잣품은그집호두과자","cat":"카페/디저트","place":"마곡 원그로브","grp":"마곡 원그로브","fl":"1층","price":8000,"menu":"쌀호두과자12개 8,000","addr":"공항대로 165 (마곡동) 1층 W113"},{"n":"마츠노하나 (원그로브점)","cat":"일식","place":"마곡 원그로브","grp":"마곡 원그로브","fl":"지하1층","price":8000,"menu":"에비텐동 18,800 / 아나고텐동 19,800","addr":"공항대로 165 (마곡동) 지하1층 EB188호"},{"n":"테라로사 (원그로브점)","cat":"카페/디저트","place":"마곡 원그로브","grp":"마곡 원그로브","fl":"1층","price":8000,"menu":"","addr":"공항대로 165 원그로브 쇼핑몰 D동 1층","link":"https://naver.me/Giap5Yb0"},{"n":"모모유부 (원그로브점)","cat":"한식","place":"마곡 원그로브","grp":"마곡 원그로브","fl":"1층","price":8000,"menu":"라면세트 9,900 / 떡볶이세트 10,900","addr":"공항대로 165 (마곡동) 1층 E113호","link":"https://naver.me/xDJtHcwt"},{"n":"예원 (마곡나루본점)","cat":"중식","place":"보타닉파크타워","grp":"마곡나루역 주변","fl":"","price":8000,"menu":"유니짜장 8,000 / 차돌짬뽕 11,500","addr":"마곡중앙로 161-17 119~120호(마곡동, 보타닉파크타워1)","link":"https://naver.me/GsjLGtBi"},{"n":"얌샘김밥 (마곡나루점)","cat":"한식","place":"보타닉파크타워","grp":"마곡나루역 주변","fl":"","price":8000,"menu":"","addr":"마곡중앙로 161-17 (마곡동) 108호","link":"https://naver.me/5LHhLEH2"},{"n":"코코이찌방야 (마곡나루역점)","cat":"일식","place":"보타닉파크타워","grp":"마곡나루역 주변","fl":"2층","price":8000,"menu":"","addr":"마곡중앙로 161-17 2층 210호(보타닉파크타워)","link":"https://naver.me/F6lgbjRm"},{"n":"송쭈집 (마곡나루점)","cat":"한식","place":"마곡센트럴타워","grp":"마곡나루역 주변","fl":"2층","price":8000,"menu":"쭈꾸미 비빔밥 11,000","addr":"마곡서로 158 2층 208~209호(마곡동, 마곡센트럴타워)"},{"n":"한주가","cat":"한식","place":"마곡나루역 인근(161-11)","grp":"마곡동 기타","fl":"2층","price":8000,"menu":"순살닭볶음탕 24,000","addr":"마곡중앙로 161-11 (마곡동) 2층"},{"n":"일품한우 (마곡본점)","cat":"한식","place":"마곡 일성트루엘플래닛","grp":"마곡나루역 주변","fl":"","price":8000,"menu":"뚝배기불고기 10,000 / 왕갈비탕 16,000","addr":"마곡중앙로 161-22 215~219호(마곡동, 마곡일성트루엘플래닛)"},{"n":"보승회관 (마곡나루역점)","cat":"한식","place":"마곡나루역 보타닉비즈타워","grp":"마곡나루역 주변","fl":"1층","price":8000,"menu":"항정수육국밥 13,000 / 순대국밥 11,000","addr":"마곡중앙5로1길 20 (마곡동) 1층 103~104호","link":"https://naver.me/xiqBAqtE"},{"n":"원스짬뽕","cat":"중식","place":"마곡나루역 보타닉비즈타워","grp":"마곡동 기타","fl":"2층","price":8000,"menu":"원스짬뽕 12,000 / 소고기짬뽕 14,000","addr":"마곡중앙5로1길 20 (마곡동) 2층"},{"n":"란콰이펑누들 (마곡나루점)","cat":"아시안식","place":"안강프라이빗타워","grp":"마곡나루역 주변","fl":"","price":8000,"menu":"우육탕면 9,500 / 새우탕면 마라맛 11,000","addr":"마곡중앙로 165, 101호(마곡동, 프라이빗타워1차)","link":"https://naver.me/x9BNqfzu"},{"n":"원조감자탕 일미집 (마곡나루역점)","cat":"한식","place":"마곡나루역 보타닉비즈타워","grp":"마곡나루역 주변","fl":"","price":8000,"menu":"감자탕백반 10,000","addr":"마곡중앙5로1길 21 (마곡동) 104호"},{"n":"보경손수제비","cat":"한식","place":"두산더랜드파크","grp":"마곡나루역 주변","fl":"","price":8000,"menu":"손수제비·칼국수·비빔국수 8,500","addr":"마곡중앙로 161-8 마곡동, 두산더랜드파크"},{"n":"지피다","cat":"한식","place":"두산더랜드파크","grp":"마곡나루역 주변","fl":"1층","price":8000,"menu":"돼지불백쌈밥+김치찌개 10,000","addr":"마곡중앙로 161-8 (마곡동) B동 1층 106, 107호"},{"n":"나루동태탕 (마곡나루점)","cat":"한식","place":"두산더랜드파크","grp":"마곡나루역 주변","fl":"","price":8000,"menu":"아구찜(小) 38,000","addr":"마곡중앙로 161-8 마곡동, 두산더랜드파크 B동 210호"},{"n":"동호정","cat":"한식","place":"두산더랜드파크","grp":"마곡나루역 주변","fl":"","price":8000,"menu":"가정식백반(점심) 9,000 / 김치찌개 9,000","addr":"마곡중앙로 161-8 비동 101,102호 마곡동, 두산더랜드파크"},{"n":"본죽&비빔밥cafe (마곡나루역점)","cat":"한식","place":"두산더랜드파크","grp":"마곡나루역 주변","fl":"1층","price":8000,"menu":"","addr":"마곡중앙로 161-8 두산더랜드파크 1층 A-105호","link":"https://naver.me/GHvPNlfc"},{"n":"진진수라 (코엑스마곡점)","cat":"한식","place":"마곡나루 르웨스트","grp":"마곡나루 르웨스트","fl":"지하2층","price":8000,"menu":"(점심특선)갈비한상 45,000","addr":"마곡중앙로 143 (마곡동) 지하 2층"},{"n":"오봉집 (마곡나루점)","cat":"한식","place":"마곡나루역 푸르지오시티","grp":"마곡나루역 주변","fl":"1층","price":8000,"menu":"직화낙지볶음 12,000","addr":"마곡중앙5로 6 (마곡동) 1층","link":"https://naver.me/G2Eww6Mm"},{"n":"참이맛감자탕 (마곡나루역점)","cat":"한식","place":"보타닉파크타워","grp":"마곡나루역 주변","fl":"1층","price":8000,"menu":"참이맛 감자탕(소) 33,000","addr":"마곡중앙로 161-17 (마곡동) 1층 103-104호","link":"https://naver.me/5k7iaRVB"},{"n":"고부대 (코엑스마곡점)","cat":"한식","place":"마곡나루 르웨스트","grp":"마곡나루 르웨스트","fl":"지하2층","price":8000,"menu":"미나리부대찌개 2인 SET 34,000","addr":"마곡중앙로 143 (마곡동) 지하2층"},{"n":"브레디몽 (마곡코엑스점)","cat":"카페/디저트","place":"마곡나루 르웨스트","grp":"마곡나루 르웨스트","fl":"지하2층","price":8000,"menu":"리코타샐러드 10,300","addr":"마곡중앙로 143 (마곡동) (마곡동) 본동 지하 2층 232호"},{"n":"소복집","cat":"한식","place":"마곡센트럴타워","grp":"마곡나루역 주변","fl":"1층","price":8000,"menu":"보리비빔밥 10,000 / 보쌈정식 11,000","addr":"마곡서로 158 (마곡동) 1층 116호 소복집"},{"n":"침스버거 (마곡코엑스)","cat":"햄버거","place":"마곡나루 르웨스트","grp":"마곡나루 르웨스트","fl":"지하2층","price":8000,"menu":"침스버거 8,200 / 블루침스버거 8,800","addr":"마곡중앙로 143 (마곡동) 본동 지하2층 211호"},{"n":"도니랑김치생삼겹살 (마곡나루본점)","cat":"한식","place":"마곡중앙5로 18","grp":"마곡나루역 주변","fl":"1층","price":8000,"menu":"삼겹살(180g) 17,000 / 소불고기전골 11,000","addr":"마곡중앙5로 18 (마곡동) 1층"},{"n":"wei (웨이)","cat":"중식","place":"마곡나루역 푸르지오시티","grp":"마곡나루역 주변","fl":"2층","price":8000,"menu":"wei 짜장면 7,000 / wei 짬뽕 9,000","addr":"마곡중앙5로 6 (마곡동) 2층 218호(마곡동, 마곡나루역 보타닉푸르지오시티)"},{"n":"팀홀튼 (마곡나루역 코엑스점)","cat":"카페/디저트","place":"마곡나루 르웨스트","grp":"마곡나루 르웨스트","fl":"1층","price":4500,"menu":"","addr":"마곡중앙로 143 르웨스트시티 A동 1층","link":"https://naver.me/xTTtKR7X"},{"n":"커피기업 (코엑스마곡직영점)","cat":"카페/디저트","place":"마곡나루 르웨스트","grp":"마곡나루 르웨스트","fl":"지하2층","price":4500,"menu":"","addr":"마곡중앙로 143 (마곡동)지하 2층","link":"https://naver.me/xUwCoINi"},{"n":"메가MGC커피 (마곡엠밸리7단지점)","cat":"카페/디저트","place":"엠밸리 7단지","grp":"마곡나루역 주변","fl":"1층","price":4500,"menu":"","addr":"마곡서로 133 , 714동 1층 101호","link":"https://naver.me/58NfmTWa"},{"n":"파란만잔 (마곡미라벨점)","cat":"카페/디저트","place":"마곡 미라밸","grp":"마곡동 기타","fl":"1층","price":4500,"menu":"","addr":"마곡서로 101 (마곡동) 1층 117호","link":"https://naver.me/xIe6vmfD"},{"n":"매머드익스프레스 (마곡두산더랜드타워점)","cat":"카페/디저트","place":"두산더랜드타워","grp":"마곡나루역 주변","fl":"","price":4500,"menu":"","addr":"마곡서로 152, 에이동 105호","link":"https://naver.me/5T4CCok1"},{"n":"설빙 (마곡나루점)","cat":"카페/디저트","place":"마곡나루역 푸르지오시티","grp":"마곡나루역 주변","fl":"2층","price":4500,"menu":"","addr":"마곡중앙5로 6 2층","link":"https://naver.me/5BcLkqTD"},{"n":"투썸플레이스 (마곡나루역점)","cat":"카페/디저트","place":"마곡나루역 푸르지오시티","grp":"마곡나루역 주변","fl":"","price":4500,"menu":"","addr":"마곡중앙5로 6 마곡보타닉푸르지오시티 157, 158, 239, 240호","link":"https://naver.me/FhULoPDG"},{"n":"와플샵 (원그로브점)","cat":"카페/디저트","place":"마곡 원그로브","grp":"마곡 원그로브","fl":"1층","price":4500,"menu":"크로플+커피 5,500","addr":"공항대로 165 (마곡동) 1층 W107호"},{"n":"공차 (원그로브점 2.0)","cat":"카페/디저트","place":"마곡 원그로브","grp":"마곡 원그로브","fl":"1층","price":4500,"menu":"","addr":"공항대로 165 B동 1층 E120","link":"https://naver.me/Fc5I16s3"},{"n":"팀홀튼 (원그로브점)","cat":"카페/디저트","place":"마곡 원그로브","grp":"마곡 원그로브","fl":"1층","price":4500,"menu":"","addr":"공항대로 165 원그로브몰 지상1층 E110호","link":"https://naver.me/5fIrUZTe"},{"n":"더벤티 (마곡나루역점)","cat":"카페/디저트","place":"마곡나루역 인근(161-11)","grp":"마곡나루역 주변","fl":"","price":4500,"menu":"","addr":"마곡중앙로 161-11 (마곡동) 에이동 110호 더벤티(마곡나루역점)","link":"https://naver.me/GCg6Bne9"},{"n":"카페디얼","cat":"카페/디저트","place":"마곡 일성트루엘플래닛","grp":"마곡동 기타","fl":"1층","price":4500,"menu":"","addr":"마곡중앙로 161-22 상가동 1층 102호"},{"n":"파리바게뜨 (마곡나루역점)","cat":"카페/디저트","place":"마곡나루역 보타닉비즈타워","grp":"마곡나루역 주변","fl":"1층","price":4500,"menu":"","addr":"마곡중앙5로 1길 20 1층 114,115호","link":"https://naver.me/GPd1DGBH"},{"n":"빽다방 (마곡나루역북부점)","cat":"카페/디저트","place":"마곡나루역 보타닉비즈타워","grp":"마곡나루역 주변","fl":"1층","price":4500,"menu":"","addr":"마곡중앙5로1길 20 마곡나루역보타닉비즈타워 1층 101호","link":"https://naver.me/5Hks1Uyt"},{"n":"매머드익스프레스 (마곡나루점)","cat":"카페/디저트","place":"마곡나루역 보타닉비즈타워","grp":"마곡나루역 주변","fl":"1층","price":4500,"menu":"","addr":"마곡중앙5로1길 20 1층 111호(마곡동, 마곡나루역보타닉비즈타워)","link":"https://naver.me/5iToBOWs"},{"n":"공차 (마곡나루점)","cat":"카페/디저트","place":"안강프라이빗타워","grp":"마곡나루역 주변","fl":"","price":4500,"menu":"","addr":"마곡중앙로 165 안강프라이빗타워","link":"https://naver.me/FW6g4sLv"},{"n":"쥬씨&차얌 (마곡나루점)","cat":"카페/디저트","place":"두산더랜드파크","grp":"마곡나루역 주변","fl":"1층","price":4500,"menu":"","addr":"마곡중앙로 161-8 A동 1층 112호"},{"n":"우지커피 (마곡파인스퀘어점)","cat":"카페/디저트","place":"마곡파인스퀘어","grp":"마곡동 기타","fl":"1층","price":4500,"menu":"","addr":"마곡중앙8로5길 11, 1층 110호(마곡동, 마곡파인스퀘어)","link":"https://naver.me/xdpNWmaG"},{"n":"CU (마곡웰튼점)","cat":"편의점","place":"마곡웰튼","grp":"마곡나루역 주변","fl":"","price":5000,"menu":"","addr":"마곡중앙5로 22(마곡동)","link":"https://naver.me/546BbEog"},{"n":"GS25 (마곡보타닉점)","cat":"편의점","place":"마곡보타닉","grp":"마곡나루역 주변","fl":"","price":5000,"menu":"","addr":"마곡동 760번지 109 128 129호","link":"https://naver.me/xrCBGFaB"},{"n":"CU (마곡나루역캐슬파크점)","cat":"편의점","place":"마곡나루역 캐슬파크","grp":"마곡나루역 주변","fl":"","price":5000,"menu":"","addr":"마곡중앙로 161-1 마곡나루역캐슬파크","link":"https://naver.me/5r9Kx9jr"},{"n":"GS25 (마곡나루역점)","cat":"편의점","place":"마곡나루역 지하상가","grp":"마곡나루역 주변","fl":"지하1층","price":5000,"menu":"","addr":"마곡중앙로 지하 135, 지하1층 (마곡동 373-14)","link":"https://naver.me/x2Y8tDZf"},{"n":"GS25 (S9마곡나루역점)","cat":"편의점","place":"마곡나루역 9호선 역사","grp":"마곡나루역 주변","fl":"","price":5000,"menu":"","addr":"마곡중앙5로 지하 2 (마곡동 760-3, 마곡나루역(9호선)","link":"https://naver.me/xhPGlMpm"},{"n":"세븐일레븐 (코엑스마곡점)","cat":"편의점","place":"마곡나루 르웨스트","grp":"마곡나루 르웨스트","fl":"지하2층","price":5000,"menu":"","addr":"마곡중앙로 143 르웨스트시티 본동 지하2층 C103호(마곡동)","link":"https://naver.me/FBaM0fQC"},{"n":"CU (마곡르웨스트점)","cat":"편의점","place":"마곡나루 르웨스트","grp":"마곡나루 르웨스트","fl":"1층","price":5000,"menu":"","addr":"마곡중앙로 111, 104동 1층 165호(마곡동, 롯데캐슬르웨스트)","link":"https://naver.me/Fw7E7Fqo"}];
+
+const CATS=["한식","일식","중식","아시안식","양식","샐러드/포케","햄버거","카페/디저트","편의점"];
+const LOCS=["마곡나루 르웨스트","마곡 원그로브","마곡나루역 주변","마곡동 기타"];
+const NAVER_FOLDER_URL=''; // 팀 공유 폴더 링크가 있으면 여기에 입력 (비우면 버튼 숨김)
+const CAT_COLORS={"한식":"#fdecea|#8c2a22","일식":"#fdf3dc|#6b4a0a","중식":"#e6f4ea|#1e5a33","아시안식":"#e8f0fb|#1f4a8a","양식":"#f3e8f7|#5b2a78","샐러드/포케":"#eaf5e0|#3b5f1a","햄버거":"#fdeee0|#8a4210","카페/디저트":"#f7ece6|#6d4535","편의점":"#eceff1|#37474f"};
+function catStyle(c){var p=CAT_COLORS[c]||'#f3f4f6|#374151';var s=p.split('|');return 'background:'+s[0]+';color:'+s[1];}
+
+const PRICES=[4500,5000,8000];
+var selCats=new Set(),selLocs=new Set(),selPrices=new Set();
+const SAVE_KEY='trinity-save-progress-v1';
+function initCatBar(){
+  var box=document.getElementById('filters');box.innerHTML='';
+  function row(label,items,sel,fmt,styler){
+    var rw=mk('div','f-row');rw.appendChild(mk('div','f-lbl',label));
+    var chips=mk('div','f-chips');
+    items.forEach(function(v){
+      var b=mk('button','chip',fmt?fmt(v):v);b.type='button';b.setAttribute('aria-pressed','false');b.dataset.v=String(v);
+      if(styler)b.style.cssText=styler(v);
+      b.onclick=function(){
+        if(sel.has(v))sel.delete(v);else sel.add(v);
+        var on=sel.has(v);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');
+        onFilterChange();
+      };
+      chips.appendChild(b);
+    });
+    rw.appendChild(chips);box.appendChild(rw);
+  }
+  row('위치',LOCS,selLocs);
+  row('종류',CATS,selCats,null,function(c){var p=(CAT_COLORS[c]||'#f3f4f6|#374151').split('|');return 'background:'+p[0]+';color:'+p[1]+';border-color:'+p[0];});
+  row('식권 금액',PRICES,selPrices,function(p){return p.toLocaleString()+'원';});
+  var fl=document.getElementById('folder-link');
+  if(fl&&NAVER_FOLDER_URL){fl.href=NAVER_FOLDER_URL;fl.style.display='inline-block';}
+  var tot=document.getElementById('rest-total');if(tot)tot.textContent=FOOD.length;
+}
+function onFilterChange(){
+  var clr=document.getElementById('f-clear');
+  if(clr)clr.style.display=(selCats.size||selLocs.size||selPrices.size)?'inline-block':'none';
+  saveReset(true);renderRest();
+}
+function clearFilters(){
+  selCats.clear();selLocs.clear();selPrices.clear();
+  document.querySelectorAll('#filters .chip.on').forEach(function(b){b.classList.remove('on');b.setAttribute('aria-pressed','false');});
+  onFilterChange();
+}
+function naverQuery(d){return d.n.replace(/\s*\(.*?\)\s*/g,' ').trim()+' 마곡';}
+function openNaverWeb(d){window.open(d.link||('https://map.naver.com/p/search/'+encodeURIComponent(naverQuery(d))),'_blank');}
+function openNaverApp(d){
+  if(d.link){window.location.href=d.link;return;}
+  var q=encodeURIComponent(naverQuery(d));
+  var t=Date.now();
+  window.location.href='nmap://search?query='+q+'&appname=kr.trinity.ops';
+  setTimeout(function(){if(!document.hidden&&Date.now()-t<2500)openNaverWeb(d);},1200);
+}
+function filteredFood(){
+  var q=document.getElementById('rest-search').value.toLowerCase().trim();
+  return FOOD.filter(function(d){
+    if(selCats.size&&!selCats.has(d.cat))return false;
+    if(selLocs.size&&!selLocs.has(d.grp))return false;
+    if(selPrices.size&&!selPrices.has(d.price))return false;
+    return !q||d.n.toLowerCase().includes(q)||d.cat.toLowerCase().includes(q)||d.menu.toLowerCase().includes(q)||d.place.toLowerCase().includes(q)||d.addr.toLowerCase().includes(q);
+  });
+}
+function mk(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e;}
+function renderRest(){try{
+  var list=filteredFood();
+  document.getElementById('rest-count').textContent=list.length+'개 식당';
+  var grid=document.getElementById('rest-grid');grid.innerHTML='';
+  if(!list.length){grid.appendChild(mk('div','no-result','검색 결과가 없어요 🥲'));updateSaveProg();return;}
+  list.forEach(function(d){
+    var card=mk('div','rest-card');
+    var top=mk('div','rest-card-top');top.appendChild(mk('div','rest-name',d.n));card.appendChild(top);
+    var badges=mk('div','badge-row');
+    var cb=mk('span','cat-badge',d.cat);cb.style.cssText=catStyle(d.cat);badges.appendChild(cb);
+    badges.appendChild(mk('span','price-badge','식권 1장 '+d.price.toLocaleString()+'원'));
+    card.appendChild(badges);
+    card.appendChild(mk('div','place-line','📍 '+d.place+(d.fl?' · '+d.fl:'')));
+    if(d.menu)card.appendChild(mk('div','menu-line','🍽 '+(/^[\d,\s]+$/.test(d.menu)?d.menu.trim()+'원':d.menu)));
+    card.appendChild(mk('div','addr-line',d.addr));
+    var act=mk('div','rest-actions');
+    var b1=mk('button','btn-map','네이버 지도 열기');b1.onclick=function(){openNaverWeb(d);};
+    var b2=mk('button','btn-map sub','앱');b2.title='네이버 지도 앱으로 열기';b2.onclick=function(){openNaverApp(d);};
+    act.appendChild(b1);act.appendChild(b2);card.appendChild(act);
+    grid.appendChild(card);
+  });
+  updateSaveProg();
+  }catch(e){console.error('renderRest:',e);}
+}
+// 네이버 지도 저장: 순서대로 열기
+function getSaveIdx(){try{return parseInt(localStorage.getItem(SAVE_KEY)||'0',10)||0;}catch(e){return 0;}}
+function setSaveIdx(n){try{localStorage.setItem(SAVE_KEY,String(n));}catch(e){}}
+function updateSaveProg(){
+  var el=document.getElementById('save-prog');if(!el)return;
+  var n=filteredFood().length,i=getSaveIdx();
+  el.textContent=i>=n?(n?'✅ 모두 열었어요 ('+n+'곳)':''):(i+'/'+n+'곳 완료');
+}
+function saveNext(){
+  var list=filteredFood();if(!list.length)return;
+  var i=getSaveIdx();
+  if(i>=list.length){alert('지금 목록은 모두 열어 봤어요. 「처음부터」를 누르면 다시 시작해요.');return;}
+  setSaveIdx(i+1);updateSaveProg();
+  openNaverWeb(list[i]);
+}
+function saveReset(silent){setSaveIdx(0);updateSaveProg();}
+
+// ===== CALENDAR =====
+const PROFILE_KEY='trinity-profile-v1';
+const STORAGE_KEY='tway-cal-events-v1';
+let currentProfile=null;
+const MEMBERS_CAL=[
+  {name:'김영현EM', color:'#8fc1f5'},
+  {name:'조재하EM', color:'#f9b97a'},
+  {name:'김성아M',  color:'#f6e27a'},
+  {name:'신호윤M',  color:'#f49c8c'},
+  {name:'박근우M',  color:'#7fd0d6'},
+  {name:'박소은M',  color:'#f4a6cf'},
+  {name:'박서현M',  color:'#b5e07a'},
+  {name:'장원일EM', color:'#7fd9a8'},
+  {name:'심수철CM', color:'#cbb7a8'},
+  {name:'강지윤M',  color:'#c6a0ee'},
+];
+const GROUPS=[
+  {label:'운항표준', short:'운항표준', members:['심수철CM','신호윤M','박소은M']},
+  {label:'B737 표준심사', short:'B737', members:['김영현EM','강지윤M','박근우M']},
+  {label:'A330 표준심사', short:'A330', members:['조재하EM','박서현M','김성아M']},
+  {label:'B777 표준심사', short:'B777', members:['장원일EM']},
+];
+// 이름 → 성을 뺀 두 글자 (직책 영문 제외)
+function shortName(name){var n=String(name||'').replace(/[A-Za-z]+$/,'');return n.length>=3?n.slice(1,3):n;}
+// 배경색 위에서 읽기 쉬운 글자색
+function inkOn(hex){
+  var h=String(hex||'#64748b').replace('#','');if(h.length===3)h=h.split('').map(function(c){return c+c;}).join('');
+  var r=parseInt(h.substr(0,2),16),g=parseInt(h.substr(2,2),16),b=parseInt(h.substr(4,2),16);
+  return (0.299*r+0.587*g+0.114*b)>150?'#2e2627':'#ffffff';
+}
+let calYear,calMonth;
+let activeMembers=new Set(MEMBERS_CAL.map(function(m){return m.name;}));
+let calEvents=[];
+let editingEventId=null;
+let dayPopupEl=null;
+let _fbUnsubscribe=null;
+
+function getMemberColor(name){
+  if(!name||name==='') return '#64748b';
+  var m=MEMBERS_CAL.find(function(x){return x.name===name||name.includes(x.name);});
+  return m?m.color:'#64748b';
+}
+
+// Profile
+function profileInit(){
+  try{var s=localStorage.getItem(PROFILE_KEY);if(s)currentProfile=JSON.parse(s);}catch(e){}
+  if(currentProfile){var ok=MEMBERS_CAL.find(function(x){return x.name===currentProfile.name;});if(ok)currentProfile=ok;else{currentProfile=null;try{localStorage.removeItem(PROFILE_KEY);}catch(e){}}}
+  if(!currentProfile){showProfileScreen();}
+  else{applyProfile(currentProfile);calInit();}
+}
+function showProfileScreen(){
+  try{closeDayPopup();}catch(e){}
+  try{closeModal();}catch(e){}
+  var screen=document.getElementById('profile-screen');
+  if(!screen){console.error('profile-screen not found!');return;}
+  screen.style.display='flex';
+  var grid=document.getElementById('profile-grid');
+  if(!grid){return;}
+  grid.innerHTML='';
+  var profileGroups=GROUPS;
+  profileGroups.forEach(function(g){
+    var glbl=document.createElement('div');
+    glbl.className='profile-group-lbl';
+    glbl.textContent=g.label;
+    grid.appendChild(glbl);
+    var row=document.createElement('div');
+    row.style.cssText='display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-bottom:4px';
+    g.members.forEach(function(name){
+      var m=MEMBERS_CAL.find(function(x){return x.name===name;});
+      if(!m)return;
+      var card=document.createElement('div');
+      card.className='profile-card';
+      var av0=document.createElement('div');av0.className='profile-avatar';av0.style.background=m.color;av0.style.color=inkOn(m.color);av0.textContent=shortName(m.name);
+      var nm0=document.createElement('div');nm0.className='profile-name';nm0.textContent=m.name;
+      card.appendChild(av0);card.appendChild(nm0);
+      card.onclick=function(){selectProfile(m);};
+      row.appendChild(card);
+    });
+    grid.appendChild(row);
+  });
+}
+function selectProfile(member){
+  currentProfile=member;
+  try{localStorage.setItem(PROFILE_KEY,JSON.stringify(member));}catch(e){}
+  document.getElementById('profile-screen').style.display='none';
+  applyProfile(member);
+  if(!calYear)calInit();else renderCal();
+}
+function applyProfile(member){
+  var av=document.getElementById('header-avatar');
+  var nm=document.getElementById('header-name');
+  if(av){av.style.background=member.color;av.style.color=inkOn(member.color);av.textContent=shortName(member.name);}
+  if(nm)nm.textContent=member.name;
+  activeMembers=new Set(MEMBERS_CAL.map(function(m){return m.name;}));
+}
+
+// Firebase
+function initFirebase(){
+  if(window._fb){_startListen();return;}
+  var tries=0;
+  var poll=setInterval(function(){
+    tries++;
+    if(window._fb){clearInterval(poll);_startListen();}
+    else if(tries>=10){clearInterval(poll);console.warn('Firebase timeout');_loadFromLocal();renderCalFilter();renderCal();}
+  },500);
+}
+function _startListen(){
+  if(_fbUnsubscribe)_fbUnsubscribe();
+  _fbUnsubscribe=window._fb.listen(function(events){
+    if(events===null){_loadFromLocal();}else{calEvents=events;}
+    renderCalFilter();renderCal();
+  });
+}
+function _loadFromLocal(){try{var s=localStorage.getItem(STORAGE_KEY);calEvents=s?JSON.parse(s):[];}catch(e){calEvents=[];}}
+function _saveToLocal(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(calEvents));}catch(e){}}
+
+function calInit(){
+  var now=new Date();calYear=now.getFullYear();calMonth=now.getMonth();
+  initFirebase();
+}
+function calMove(dir){
+  if(!calYear||calMonth===undefined){var n=new Date();calYear=n.getFullYear();calMonth=n.getMonth();}
+  calMonth+=dir;
+  if(calMonth>11){calMonth=0;calYear++;}
+  if(calMonth<0){calMonth=11;calYear--;}
+  renderCal();
+}
+function calGoToday(){var n=new Date();calYear=n.getFullYear();calMonth=n.getMonth();renderCal();}
+
+function renderCalFilter(){try{
+  var bar=document.getElementById('cal-filter');bar.innerHTML='';
+  // 전체 버튼
+  var allB=document.createElement('button');
+  allB.className='cal-filter-btn';
+  allB.style.cssText='background:#3b3234;color:#fff;opacity:1;border-color:#3b3234;margin-right:4px';
+  allB.textContent='전체';
+  allB.onclick=function(){
+    var realMembers=MEMBERS_CAL;
+    if(activeMembers.size>=realMembers.length)activeMembers.clear();
+    else realMembers.forEach(function(m){activeMembers.add(m.name);});
+    renderCalFilter();renderCal();
+  };
+  bar.appendChild(allB);
+
+  var groups=GROUPS;
+  groups.forEach(function(g){
+    // 그룹 라벨
+    var lbl=document.createElement('span');
+    lbl.style.cssText='font-size:12px;font-weight:800;color:var(--gold-deep);align-self:center;padding:0 2px 0 6px;white-space:nowrap';
+    lbl.textContent=g.short+':';
+    bar.appendChild(lbl);
+
+    g.members.forEach(function(name){
+      var m=MEMBERS_CAL.find(function(x){return x.name===name;});
+      if(!m)return;
+      var on=activeMembers.has(m.name);
+      var btn=document.createElement('button');
+      btn.className='cal-filter-btn';
+      btn.style.cssText='background:'+m.color+';color:'+inkOn(m.color)+';opacity:'+(on?1:.3);
+      btn.textContent=m.name;
+      btn.onclick=function(){
+        if(activeMembers.has(m.name))activeMembers.delete(m.name);
+        else activeMembers.add(m.name);
+        renderCalFilter();renderCal();
+      };
+      bar.appendChild(btn);
+    });
+  });
+  }catch(e){console.error('renderCalFilter:',e);}
+}
+
+function renderCal(){try{
+  if(!calYear||calMonth===undefined){var n=new Date();calYear=n.getFullYear();calMonth=n.getMonth();}
+  var months=['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'];
+  document.getElementById('cal-title').textContent=calYear+'년 '+months[calMonth];
+  var body=document.getElementById('cal-days');body.innerHTML='';
+  var firstDay=new Date(calYear,calMonth,1).getDay();
+  var daysInMonth=new Date(calYear,calMonth+1,0).getDate();
+  var daysInPrev=new Date(calYear,calMonth,0).getDate();
+  var today=new Date();
+  var totalCells=Math.ceil((firstDay+daysInMonth)/7)*7;
+  var numWeeks=totalCells/7;
+  var visibleEvents=calEvents.filter(function(e){return !e.member||e.member===''||activeMembers.has(e.member);});
+  var dates=[];
+  for(var i=0;i<totalCells;i++){
+    var date,isOther=false;
+    if(i<firstDay){date=new Date(calYear,calMonth-1,daysInPrev-firstDay+i+1);isOther=true;}
+    else if(i>=firstDay+daysInMonth){date=new Date(calYear,calMonth+1,i-firstDay-daysInMonth+1);isOther=true;}
+    else{date=new Date(calYear,calMonth,i-firstDay+1);}
+    var ds=date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');
+    dates.push({date:date,ds:ds,isOther:isOther,dow:date.getDay(),isToday:date.toDateString()===today.toDateString()});
+  }
+  for(var w=0;w<numWeeks;w++){
+    var rowDates=dates.slice(w*7,w*7+7);
+    var weekStart=rowDates[0].ds,weekEnd=rowDates[6].ds;
+    var rowEl=document.createElement('div');rowEl.className='cal-row';
+    rowDates.forEach(function(d){
+      var cell=document.createElement('div');
+      cell.className='cal-cell'+(d.isOther?' other-month':'')+(d.isToday?' today':'')+(d.dow===0?' sunday':d.dow===6?' saturday':'');
+      cell.dataset.date=d.ds;
+      // 공휴일 처리
+      var hol=getHoliday(d.ds);
+      if(hol)cell.classList.add('holiday');
+      var numDiv=document.createElement('div');numDiv.className='cal-day-num';numDiv.textContent=d.date.getDate();
+      cell.appendChild(numDiv);
+      if(hol){var holLbl=document.createElement('span');holLbl.className='holiday-label';holLbl.textContent=hol;cell.appendChild(holLbl);}
+      cell.onclick=(function(ds){return function(e){if(e.target===cell||e.target.classList.contains('cal-day-num')||e.target.classList.contains('holiday-label'))openDayDetail(ds);};})(d.ds);
+      rowEl.appendChild(cell);
+    });
+    var layer=document.createElement('div');layer.className='cal-event-layer';
+    var weekEvts=visibleEvents.filter(function(e){return e.startDate<=weekEnd&&e.endDate>=weekStart;});
+    weekEvts.sort(function(a,b){
+      var la=new Date(a.endDate)-new Date(a.startDate),lb=new Date(b.endDate)-new Date(b.startDate);
+      return lb!==la?lb-la:a.startDate.localeCompare(b.startDate);
+    });
+    var slots=[];var evtSlots=[];
+    weekEvts.forEach(function(evt){
+      function ds2idx(ds){var p=ds.split('-');return new Date(parseInt(p[0]),parseInt(p[1])-1,parseInt(p[2]));}
+      var wsd=ds2idx(weekStart);
+      var colStart=Math.max(0,Math.round((ds2idx(evt.startDate)-wsd)/86400000));
+      var colEnd=Math.min(6,Math.round((ds2idx(evt.endDate)-wsd)/86400000));
+      var slot=0;
+      while(true){
+        if(!slots[slot])slots[slot]=[];
+        var conflict=slots[slot].some(function(r){return!(colEnd<r.s||colStart>r.e);});
+        if(!conflict){slots[slot].push({s:colStart,e:colEnd});break;}
+        slot++;
+      }
+      evtSlots.push({evt:evt,colStart:colStart,colEnd:colEnd,slot:slot});
+    });
+    var MAX_SLOT=4;
+    evtSlots.forEach(function(x){
+      if(x.slot>=MAX_SLOT)return;
+      var bw=(x.colEnd-x.colStart+1)/7*100;
+      var fs=bw<15?7:bw<22?8:bw<35?9:10;
+      var bar=document.createElement('div');
+      var isStart=x.evt.startDate>=weekStart;
+      var isEnd=x.evt.endDate<=weekEnd;
+      var rc=isStart&&isEnd?'both-rounded':isStart?'start-rounded':isEnd?'end-rounded':'mid';
+      bar.className='cal-evt-bar '+rc;
+      bar.style.cssText='left:calc('+x.colStart+'/7*100% + 2px);width:calc('+(x.colEnd-x.colStart+1)+'/7*100% - 4px);top:'+(26+x.slot*19)+'px;background:'+getMemberColor(x.evt.member)+';font-size:'+fs+'px;';
+      var narrow=(x.colEnd-x.colStart)<1;
+      bar.textContent=(isStart?(x.evt.member?(narrow?shortName(x.evt.member)+' ':'['+x.evt.member+'] '):'📌 '):'')+ x.evt.title;
+      bar.style.color=inkOn(getMemberColor(x.evt.member));
+      bar.title=(x.evt.member||'팀 공통')+': '+x.evt.title;
+      (function(id){bar.onclick=function(e){e.stopPropagation();openEditModal(id);};})(x.evt.id);
+      layer.appendChild(bar);
+    });
+    var cellCounts=Array(7).fill(0);
+    evtSlots.forEach(function(x){for(var c=x.colStart;c<=x.colEnd;c++)cellCounts[c]++;});
+    for(var c=0;c<7;c++){
+      var hidden=evtSlots.filter(function(x){return x.slot>=MAX_SLOT&&x.colStart<=c&&x.colEnd>=c;});
+      if(hidden.length>0){
+        var wrap=document.createElement('div');wrap.className='cal-more-wrap';
+        wrap.style.cssText='position:absolute;left:calc('+c+'/7*100% + 2px);width:calc(100%/7 - 4px);top:'+(26+MAX_SLOT*19)+'px;';
+        var more=document.createElement('div');more.className='cal-more';more.textContent='+'+hidden.length+'개';
+        var allDayEvts=evtSlots.filter(function(x){return x.colStart<=c&&x.colEnd>=c;}).map(function(x){return x.evt;});
+        (function(ds,evts){more.onclick=function(e){e.stopPropagation();showDayPopup(ds,evts,e);};})(rowDates[c].ds,allDayEvts);
+        wrap.appendChild(more);layer.appendChild(wrap);
+      }
+    }
+    rowEl.appendChild(layer);body.appendChild(rowEl);
+  }
+  }catch(e){console.error('renderCal:',e);}
+}
+
+
+// Modal
+function openAddModal(dateStr){
+  editingEventId=null;
+  var today=dateStr||new Date().toISOString().split('T')[0];
+  var def=currentProfile?currentProfile.name:'';
+  showModal({title:'일정 추가',member:def,eventTitle:'',startDate:today,endDate:today,note:'',isNew:true});
+}
+function openEditModal(id){
+  var evt=calEvents.find(function(e){return e.id===id;});
+  if(!evt)return;
+  editingEventId=id;
+  showModal({title:'일정 수정',member:evt.member,eventTitle:evt.title,startDate:evt.startDate,endDate:evt.endDate,note:evt.note||'',isNew:false});
+}
+function showModal(data){
+  try{closeDayPopup();}catch(e){}
+  document.querySelectorAll('.modal-overlay').forEach(function(e){e.remove();});
+
+  var overlay=document.createElement('div');
+  overlay.className='modal-overlay';
+
+  var modal=document.createElement('div');
+  modal.className='modal';
+
+  // 제목
+  var titleDiv=document.createElement('div');
+  titleDiv.className='modal-title';
+  titleDiv.textContent=data.title;
+  modal.appendChild(titleDiv);
+
+  // 팀원 선택
+  var f1=document.createElement('div');f1.className='modal-field';
+  var l1=document.createElement('div');l1.className='modal-label';l1.textContent='팀원';
+  var sel=document.createElement('select');sel.className='modal-input';sel.id='m-member';
+  var defOpt=document.createElement('option');defOpt.value='';defOpt.textContent='👥 팀 공통 일정 (선택 안함)';
+  sel.appendChild(defOpt);
+  MEMBERS_CAL.forEach(function(m){
+    var opt=document.createElement('option');
+    opt.value=m.name;opt.textContent=m.name;
+    if(data.member===m.name)opt.selected=true;
+    sel.appendChild(opt);
+  });
+  f1.appendChild(l1);f1.appendChild(sel);modal.appendChild(f1);
+
+  // 일정 제목 - 선택지 + 직접입력
+  var f2=document.createElement('div');f2.className='modal-field';
+  var l2=document.createElement('div');l2.className='modal-label';l2.textContent='일정 제목';
+  var presets=['OFF','OFC','오전OFF','오후OFF'];
+  var presetRow=document.createElement('div');
+  presetRow.style.cssText='display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px';
+  var titleInput=document.createElement('input');
+  titleInput.className='modal-input';titleInput.id='m-title';
+  titleInput.placeholder='직접 입력...';titleInput.value=data.eventTitle;
+
+  presets.forEach(function(t){
+    var btn=document.createElement('button');
+    btn.type='button';btn.textContent=t;
+    var isActive=data.eventTitle===t;
+    btn.style.cssText='padding:6px 14px;border-radius:8px;border:1.5px solid '+(isActive?'var(--navy)':'var(--g200)')+';background:'+(isActive?'var(--navy)':'#fff')+';color:'+(isActive?'#fff':'var(--g600)')+';font-size:12px;font-weight:600;cursor:pointer;transition:all .15s';
+    btn.onclick=function(){
+      titleInput.value=t;
+      presetRow.querySelectorAll('button').forEach(function(b){
+        var a=b.textContent===t;
+        b.style.background=a?'var(--navy)':'#fff';
+        b.style.color=a?'#fff':'var(--g600)';
+        b.style.borderColor=a?'var(--navy)':'var(--g200)';
+      });
+    };
+    presetRow.appendChild(btn);
+  });
+
+  f2.appendChild(l2);f2.appendChild(presetRow);f2.appendChild(titleInput);
+  modal.appendChild(f2);
+
+  // 날짜 행
+  var dateRow=document.createElement('div');dateRow.className='modal-row';
+  var f3=document.createElement('div');f3.className='modal-field';
+  var l3=document.createElement('div');l3.className='modal-label';l3.textContent='시작일';
+  var startInp=document.createElement('input');startInp.className='modal-input';startInp.id='m-start';startInp.type='date';startInp.value=data.startDate;
+  f3.appendChild(l3);f3.appendChild(startInp);
+  var f4=document.createElement('div');f4.className='modal-field';
+  var l4=document.createElement('div');l4.className='modal-label';l4.textContent='종료일';
+  var endInp=document.createElement('input');endInp.className='modal-input';endInp.id='m-end';endInp.type='date';endInp.value=data.endDate;
+  f4.appendChild(l4);f4.appendChild(endInp);
+  dateRow.appendChild(f3);dateRow.appendChild(f4);modal.appendChild(dateRow);
+
+  // 메모
+  var f5=document.createElement('div');f5.className='modal-field';
+  var l5=document.createElement('div');l5.className='modal-label';l5.textContent='메모 (선택)';
+  var noteInp=document.createElement('input');noteInp.className='modal-input';noteInp.id='m-note';noteInp.placeholder='추가 메모...';noteInp.value=data.note;
+  f5.appendChild(l5);f5.appendChild(noteInp);modal.appendChild(f5);
+
+  // 버튼
+  var btnRow=document.createElement('div');btnRow.className='modal-btns';
+  if(!data.isNew){
+    var delBtn=document.createElement('button');delBtn.className='modal-btn-del';delBtn.textContent='삭제';
+    delBtn.onclick=deleteEvent;btnRow.appendChild(delBtn);
+  }
+  if(!data.isNew){
+    var icsBtn=document.createElement('button');icsBtn.className='modal-btn-cancel';icsBtn.textContent='📲 캘린더';icsBtn.title='아이폰 캘린더에 추가';
+    (function(id){icsBtn.onclick=function(){var ev=calEvents.find(function(x){return x.id===id;});if(ev)downloadICS([ev],'trinity-schedule.ics');};})(editingEventId);
+    btnRow.appendChild(icsBtn);
+  }
+  var cancelBtn=document.createElement('button');cancelBtn.className='modal-btn-cancel';cancelBtn.textContent='취소';
+  cancelBtn.onclick=closeModal;btnRow.appendChild(cancelBtn);
+  var saveBtn=document.createElement('button');saveBtn.className='modal-btn-save';saveBtn.textContent='저장';
+  saveBtn.onclick=saveEvent;btnRow.appendChild(saveBtn);
+  modal.appendChild(btnRow);
+
+  overlay.appendChild(modal);
+  overlay.onclick=function(e){if(e.target===overlay)closeModal();};
+  document.body.appendChild(overlay);
+}
+
+function closeModal(){document.querySelectorAll('.modal-overlay').forEach(function(e){e.remove();});}
+async function saveEvent(){
+  var member=document.getElementById('m-member').value;
+  var title=document.getElementById('m-title').value.trim();
+  var startDate=document.getElementById('m-start').value;
+  var endDate=document.getElementById('m-end').value;
+  var note=document.getElementById('m-note').value.trim();
+  if(!title||!startDate||!endDate){alert('제목과 날짜를 입력해주세요.');return;}
+  if(endDate<startDate){alert('종료일이 시작일보다 빠를 수 없어요.');return;}
+  var data={member:member,title:title,startDate:startDate,endDate:endDate,note:note};
+  try{
+    if(window._fb){
+      if(editingEventId)await window._fb.update(editingEventId,data);
+      else await window._fb.add(data);
+    }else{
+      if(editingEventId){var idx=calEvents.findIndex(function(e){return e.id===editingEventId;});if(idx>=0)calEvents[idx]=Object.assign(calEvents[idx],data);}
+      else calEvents.push(Object.assign({id:Date.now().toString(36)+Math.random().toString(36).slice(2)},data));
+      _saveToLocal();renderCal();
+    }
+  }catch(err){alert('저장 중 오류가 발생했어요.');return;}
+  closeModal();
+}
+async function deleteEvent(){
+  if(!editingEventId)return;
+  if(!confirm('이 일정을 삭제할까요?'))return;
+  try{
+    if(window._fb)await window._fb.remove(editingEventId);
+    else{calEvents=calEvents.filter(function(e){return e.id!==editingEventId;});_saveToLocal();renderCal();}
+  }catch(err){alert('삭제 중 오류가 발생했어요.');return;}
+  closeModal();
+}
+
+function showDayPopup(dateStr,evts,mouseEvent){
+  closeDayPopup();
+  var pop=document.createElement('div');pop.className='day-popup';
+  var parts=dateStr.split('-');
+  var closeBtn=document.createElement('button');
+  closeBtn.className='day-popup-close';closeBtn.textContent='×';
+  closeBtn.onclick=closeDayPopup;
+  var title=document.createElement('div');
+  title.className='day-popup-title';
+  title.textContent=parseInt(parts[1])+'월 '+parseInt(parts[2])+'일 일정';
+  pop.appendChild(closeBtn);pop.appendChild(title);
+  evts.forEach(function(e){
+    var item=document.createElement('div');
+    item.className='day-popup-event';
+    item.style.background=getMemberColor(e.member);item.style.color=inkOn(getMemberColor(e.member));
+    item.textContent=(e.member?'['+e.member+'] ':'📌 팀 공통 · ')+e.title;
+    item.onclick=(function(id){return function(){openEditModal(id);closeDayPopup();};})(e.id);
+    pop.appendChild(item);
+  });
+  pop.style.position='fixed';
+  pop.style.top=Math.min(mouseEvent.clientY,window.innerHeight-200)+'px';
+  pop.style.left=Math.min(mouseEvent.clientX,window.innerWidth-320)+'px';
+  document.body.appendChild(pop);dayPopupEl=pop;
+  setTimeout(function(){document.addEventListener('click',closeDayPopup,{once:true});},100);
+}
+function closeDayPopup(){if(dayPopupEl){dayPopupEl.remove();dayPopupEl=null;}}
+
+function openDayDetail(dateStr){
+  closeDayPopup();
+  document.querySelectorAll('.day-detail-overlay').forEach(function(e){e.remove();});
+  var dp=dateStr.split('-');
+  var dow=['일','월','화','수','목','금','토'][new Date(parseInt(dp[0]),parseInt(dp[1])-1,parseInt(dp[2])).getDay()];
+  var label=parseInt(dp[1])+'월 '+parseInt(dp[2])+'일 ('+dow+')';
+  var dayEvts=calEvents.filter(function(e){
+    var memberOk = !e.member || e.member==='' || activeMembers.has(e.member);
+    return memberOk && e.startDate<=dateStr && e.endDate>=dateStr;
+  });
+
+  var overlay=document.createElement('div');overlay.className='day-detail-overlay';
+  var modal=document.createElement('div');modal.className='day-detail-modal';
+
+  // 헤더
+  var header=document.createElement('div');header.className='day-detail-header';
+  var dateDiv=document.createElement('div');dateDiv.className='day-detail-date';dateDiv.textContent=label;
+  var closeBtn=document.createElement('button');closeBtn.className='day-detail-close';closeBtn.textContent='✕';
+  closeBtn.onclick=closeDayDetail;
+  header.appendChild(dateDiv);header.appendChild(closeBtn);
+
+  // 바디
+  var body=document.createElement('div');body.className='day-detail-body';
+  if(dayEvts.length===0){
+    var empty=document.createElement('div');empty.className='day-detail-empty';empty.textContent='일정이 없어요';
+    body.appendChild(empty);
+  } else {
+    dayEvts.forEach(function(e){
+      var item=document.createElement('div');item.className='day-detail-evt';
+      var evBg=getMemberColor(e.member),evInk=inkOn(evBg);
+      item.style.background=evBg;
+      var info=document.createElement('div');info.className='day-detail-info';
+      var name=document.createElement('div');name.className='day-detail-name';name.textContent=e.member?'['+e.member+']':'📌 팀 공통';name.style.color=evInk;
+      var ttl=document.createElement('div');ttl.className='day-detail-title';ttl.textContent=e.title;ttl.style.color=evInk;
+      var dates=document.createElement('div');dates.className='day-detail-dates';dates.style.color=evInk;dates.style.opacity='.8';
+      dates.textContent=(e.startDate===e.endDate?e.startDate:e.startDate+' ~ '+e.endDate)+(e.note?' · '+e.note:'');
+      info.appendChild(name);info.appendChild(ttl);info.appendChild(dates);
+      item.appendChild(info);
+      item.onclick=(function(id){return function(){openEditModal(id);closeDayDetail();};})(e.id);
+      body.appendChild(item);
+    });
+  }
+  // 추가 버튼
+  var addBtn=document.createElement('button');addBtn.className='day-detail-add';addBtn.textContent='＋ 이 날 일정 추가';
+  addBtn.onclick=(function(ds){return function(){closeDayDetail();openAddModal(ds);};})(dateStr);
+  body.appendChild(addBtn);
+
+  modal.appendChild(header);modal.appendChild(body);
+  overlay.appendChild(modal);
+  overlay.onclick=function(e){if(e.target===overlay)closeDayDetail();};
+  document.body.appendChild(overlay);
+}
+
+function closeDayDetail(){document.querySelectorAll('.day-detail-overlay').forEach(function(e){e.remove();});}
+
+// Lightbox
+function openLightbox(imgEl){
+  document.querySelectorAll('.lightbox-overlay').forEach(function(e){e.remove();});
+  var overlay=document.createElement('div');overlay.className='lightbox-overlay';
+  overlay.innerHTML='<button class="lightbox-close" onclick="event.stopPropagation();closeLightbox()">✕</button><img class="lightbox-img" src="'+imgEl.src+'" alt="">';
+  overlay.onclick=function(){closeLightbox();};
+  document.body.appendChild(overlay);
+  document.addEventListener('keydown',_lbKey);
+}
+function closeLightbox(){document.querySelectorAll('.lightbox-overlay').forEach(function(e){e.remove();});document.removeEventListener('keydown',_lbKey);}
+function _lbKey(e){if(e.key==='Escape')closeLightbox();}
+
+function showPage(id,el){
+  document.querySelectorAll('.page').forEach(function(p){p.classList.remove('active');});
+  document.querySelectorAll('.nav-tab').forEach(function(t){t.classList.remove('active');});
+  document.getElementById('page-'+id).classList.add('active');
+  el.classList.add('active');
+  if(id==='calendar'&&!calYear)calInit();
+  if(id==='share')shareInit();
+}
+
+// Init
+function _appInit(){
+  try{initCatBar();}catch(e){console.error('initCatBar:',e);}
+  try{renderRest();}catch(e){console.error('renderRest:',e);}
+  try{profileInit();}catch(e){console.error('profileInit:',e);showProfileScreen();}
+  try{shareInit();}catch(e){console.error('shareInit:',e);}
+  try{moveNavInd(document.querySelector('.nav-tab.active'));}catch(e){}
+  // 알림 체크 (프로필 로드 후)
+  setTimeout(checkNotifications, 800);
+  try{shareInit();}catch(e){console.error('shareInit:',e);}
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',_appInit);
+else setTimeout(_appInit, 0);
+
+if('serviceWorker' in navigator){
+  window.addEventListener('load',function(){
+    navigator.serviceWorker.register('./sw.js').catch(function(e){console.log('SW error:',e);});
+  });
+}
+
+// PDF 다운로드
+function dlPDF(key) {
+  var urls = {
+    notice1: 'notice1.pdf',
+    notice2: 'notice2.pdf',
+    notice3: 'notice3.pdf'
+  };
+  var a = document.createElement('a');
+  a.href = urls[key];
+  var names = {notice1:'신사옥_1차공지.pdf', notice2:'신사옥_2차공지.pdf', notice3:'신사옥_3차공지.pdf'};
+  a.download = names[key];
+  a.click();
+}
+
+
+// ========== 알림 시스템 ==========
+const APP_VERSION = '2026.12.29.v5'; // 업데이트 시 이 값을 변경
+const VERSION_KEY = 'trinity-app-version';
+const NOTIF_KEY   = 'trinity-notif-shown'; // 오늘 알림 이미 보여줬는지
+
+// 앱 시작 시 알림 체크
+function checkNotifications() {
+  checkUpdateNotif();
+  // Firebase 데이터 로드 후 일정 알림 체크 (1.5초 후)
+  setTimeout(checkTodaySchedule, 1500);
+}
+
+// ── 업데이트 알림 ──
+function checkUpdateNotif() {
+  var savedVer = localStorage.getItem(VERSION_KEY);
+  if (savedVer && savedVer !== APP_VERSION) {
+    showUpdateToast();
+  }
+  localStorage.setItem(VERSION_KEY, APP_VERSION);
+}
+
+function showUpdateToast() {
+  var toast = document.createElement('div');
+  toast.className = 'update-toast';
+  toast.innerHTML = '🔄 앱이 업데이트되었어요! <button onclick="this.parentElement.remove()">확인</button>';
+  document.body.appendChild(toast);
+  setTimeout(function() { if(toast.parentElement) toast.remove(); }, 6000);
+}
+
+// ── 오늘 팀 일정 알림 ──
+function checkTodaySchedule() {
+  var today = new Date();
+  var ds = today.getFullYear() + '-' +
+    String(today.getMonth()+1).padStart(2,'0') + '-' +
+    String(today.getDate()).padStart(2,'0');
+
+  // 오늘 이미 알림 봤으면 스킵
+  var shownKey = NOTIF_KEY + '-' + ds;
+  if (localStorage.getItem(shownKey)) return;
+
+  // 오늘 일정 필터 (팀 공통 + 개인 모두)
+  var todayEvts = calEvents.filter(function(e) {
+    return e.startDate <= ds && e.endDate >= ds;
+  });
+
+  if (todayEvts.length === 0) return;
+
+  localStorage.setItem(shownKey, '1');
+  showTodayNotif(ds, todayEvts);
+}
+
+function showTodayNotif(ds, evts) {
+  var parts = ds.split('-');
+  var dow = ['일','월','화','수','목','금','토'][new Date(
+    parseInt(parts[0]), parseInt(parts[1])-1, parseInt(parts[2])
+  ).getDay()];
+
+  var overlay = document.createElement('div');
+  overlay.className = 'notif-overlay';
+
+  var box = document.createElement('div');
+  box.className = 'notif-box';
+
+  // 헤더
+  var header = document.createElement('div');
+  header.className = 'notif-header';
+  var htitle = document.createElement('div');
+  htitle.className = 'notif-header-title';
+  htitle.innerHTML = '📅 오늘 팀 일정 · ' + parseInt(parts[1]) + '월 ' + parseInt(parts[2]) + '일(' + dow + ')';
+  var hclose = document.createElement('button');
+  hclose.className = 'notif-close';
+  hclose.textContent = '×';
+  hclose.onclick = function() { overlay.remove(); };
+  header.appendChild(htitle);
+  header.appendChild(hclose);
+
+  // 바디
+  var body = document.createElement('div');
+  body.className = 'notif-body';
+
+  evts.forEach(function(e) {
+    var item = document.createElement('div');
+    item.className = 'notif-item';
+    var dot = document.createElement('div');
+    dot.className = 'notif-dot';
+    dot.style.background = getMemberColor(e.member);
+    var text = document.createElement('div');
+    text.className = 'notif-text';
+    var mem = document.createElement('div');
+    mem.className = 'notif-member';
+    mem.textContent = e.member ? '[' + e.member + ']' : '📌 팀 공통';
+    var ttl = document.createElement('div');
+    ttl.className = 'notif-title';
+    ttl.textContent = e.title + (e.note ? ' · ' + e.note : '');
+    text.appendChild(mem);
+    text.appendChild(ttl);
+    item.appendChild(dot);
+    item.appendChild(text);
+    body.appendChild(item);
+  });
+
+  // 푸터
+  var footer = document.createElement('div');
+  footer.className = 'notif-footer';
+  var btnClose = document.createElement('button');
+  btnClose.className = 'notif-btn notif-btn-ok';
+  btnClose.textContent = '확인';
+  btnClose.onclick = function() { overlay.remove(); };
+  var btnGo = document.createElement('button');
+  btnGo.className = 'notif-btn notif-btn-go';
+  btnGo.textContent = '달력 보기 →';
+  btnGo.onclick = function() {
+    overlay.remove();
+    var calTab = document.querySelector('.nav-tab');
+    if(calTab) { showPage('calendar', calTab); }
+  };
+  footer.appendChild(btnClose);
+  footer.appendChild(btnGo);
+
+  box.appendChild(header);
+  box.appendChild(body);
+  box.appendChild(footer);
+  overlay.appendChild(box);
+  overlay.onclick = function(e) { if(e.target === overlay) overlay.remove(); };
+  document.body.appendChild(overlay);
+}
+
+
+// ========== 4층 도면 확대 ==========
+function openPlanZoom(){
+  var src=document.getElementById('plan4');if(!src)return;
+  document.querySelectorAll('.lightbox-overlay').forEach(function(e){e.remove();});
+  var ov=mk('div','lightbox-overlay');
+  ov.style.cssText='background:#faf6f3;overflow:auto;align-items:flex-start;justify-content:flex-start;cursor:default;padding:60px 12px 24px';
+  var cl=src.cloneNode(true);cl.removeAttribute('id');cl.removeAttribute('onclick');
+  cl.style.cssText='width:1600px;min-width:1600px;max-width:none;height:auto;flex-shrink:0;background:#fff;border-radius:12px;cursor:default';
+  var x=mk('button','lightbox-close','✕');x.style.background='rgba(59,50,52,.85)';
+  x.onclick=function(e){e.stopPropagation();closeLightbox();};
+  ov.appendChild(cl);ov.appendChild(x);document.body.appendChild(ov);
+  document.addEventListener('keydown',_lbKey);
+}
+
+// ========== 공유사항 ==========
+var shares=[];var sharesLoaded=false;var _shareStarted=false;var editingShareId=null;
+const SHARE_KEY='trinity-shares-v1';
+function shareInit(){
+  if(_shareStarted){renderShares();return;}
+  _shareStarted=true;
+  renderShares();
+  var tries=0;
+  var poll=setInterval(function(){
+    tries++;
+    if(window._fbShares){clearInterval(poll);
+      window._fbShares.listen(function(arr,err){
+        if(arr===null){_shareLocalLoad();window._shareErr=true;}else{shares=arr;window._shareErr=false;}
+        sharesLoaded=true;renderShares();try{checkShareAlerts();}catch(e){console.error(e);}
+      });
+    }else if(tries>=12){clearInterval(poll);_shareLocalLoad();sharesLoaded=true;renderShares();}
+  },500);
+}
+function _shareLocalLoad(){try{shares=JSON.parse(localStorage.getItem(SHARE_KEY)||'[]');}catch(e){shares=[];}}
+function _shareLocalSave(){try{localStorage.setItem(SHARE_KEY,JSON.stringify(shares));}catch(e){}}
+function fmtShareDate(ms){
+  if(!ms)return '';var d=new Date(ms);
+  var dow=['일','월','화','수','목','금','토'][d.getDay()];
+  return d.getFullYear()+'.'+(d.getMonth()+1)+'.'+d.getDate()+'('+dow+') '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+}
+function safeUrl(u){u=String(u||'').trim();if(!u)return '';if(!/^https?:\/\//i.test(u))u='https://'+u;try{var x=new URL(u);return (x.protocol==='http:'||x.protocol==='https:')?x.href:'';}catch(e){return '';}}
+function renderShares(){try{
+  var box=document.getElementById('share-list');if(!box)return;box.innerHTML='';
+  var cnt=document.getElementById('share-count');if(cnt)cnt.textContent=sharesLoaded?('글 '+shares.length+'개'):'불러오는 중...';
+  if(sharesLoaded&&!shares.length){box.appendChild(mk('div','share-empty','아직 공유된 글이 없어요.\n첫 글을 올려 보세요! ✏️'));return;}
+  shares.slice().sort(function(a,b){return (b.createdAt||0)-(a.createdAt||0);}).forEach(function(p){
+    var card=mk('div','share-card');
+    var head=mk('div','share-card-head');
+    head.appendChild(mk('div','share-title',p.title));
+    var mine=currentProfile&&p.author===currentProfile.name;
+    if(mine){var eb=mk('button','share-edit','수정');eb.onclick=function(){openShareModal(p.id);};head.appendChild(eb);}
+    card.appendChild(head);
+    card.appendChild(mk('div','share-meta',(p.author||'익명')+' · '+fmtShareDate(p.createdAt)));
+    if(p.body)card.appendChild(mk('div','share-body',p.body));
+    var u=safeUrl(p.link);
+    if(u){var a=mk('a','share-link','🔗 '+p.link);a.href=u;a.target='_blank';a.rel='noopener';card.appendChild(a);}
+    box.appendChild(card);
+  });
+  }catch(e){console.error('renderShares:',e);}
+}
+function openShareModal(id){
+  document.querySelectorAll('.modal-overlay').forEach(function(e){e.remove();});
+  editingShareId=id||null;
+  var p=id?shares.find(function(x){return x.id===id;}):null;
+  var overlay=mk('div','modal-overlay');var modal=mk('div','modal');
+  modal.appendChild(mk('div','modal-title',p?'글 수정':'공유사항 글쓰기'));
+  function field(label,el){var f=mk('div','modal-field');f.appendChild(mk('div','modal-label',label));f.appendChild(el);modal.appendChild(f);}
+  var t=mk('input','modal-input');t.id='sh-title';t.placeholder='제목';t.maxLength=80;t.value=p?p.title:'';
+  var b=mk('textarea','modal-input');b.id='sh-body';b.rows=6;b.placeholder='공유할 내용을 적어 주세요';b.value=p?(p.body||''):'';b.style.resize='vertical';
+  var l=mk('input','modal-input');l.id='sh-link';l.placeholder='https://... (선택)';l.value=p?(p.link||''):'';
+  field('제목',t);field('내용',b);field('링크 (선택)',l);
+  var who=mk('div','modal-label',(currentProfile?currentProfile.name:'')?'작성자: '+currentProfile.name:'');
+  modal.appendChild(who);
+  var btns=mk('div','modal-btns');
+  if(p){var d=mk('button','modal-btn-del','삭제');d.onclick=deleteShare;btns.appendChild(d);}
+  var c=mk('button','modal-btn-cancel','취소');c.onclick=closeModal;btns.appendChild(c);
+  var sv=mk('button','modal-btn-save','올리기');sv.onclick=saveShare;btns.appendChild(sv);
+  modal.appendChild(btns);overlay.appendChild(modal);
+  overlay.onclick=function(e){if(e.target===overlay)closeModal();};
+  document.body.appendChild(overlay);
+}
+async function saveShare(){
+  var title=document.getElementById('sh-title').value.trim();
+  var body=document.getElementById('sh-body').value.trim();
+  var link=document.getElementById('sh-link').value.trim();
+  if(!title){alert('제목을 입력해 주세요.');return;}
+  if(link&&!safeUrl(link)){alert('링크 형식이 올바르지 않아요.');return;}
+  var data={title:title,body:body,link:link};
+  try{
+    if(window._fbShares&&!window._shareErr){
+      if(editingShareId)await window._fbShares.update(editingShareId,data);
+      else await window._fbShares.add(Object.assign({author:currentProfile?currentProfile.name:'',createdAt:Date.now()},data));
+    }else{
+      if(editingShareId){var i=shares.findIndex(function(x){return x.id===editingShareId;});if(i>=0)shares[i]=Object.assign(shares[i],data);}
+      else shares.push(Object.assign({id:Date.now().toString(36)+Math.random().toString(36).slice(2),author:currentProfile?currentProfile.name:'',createdAt:Date.now()},data));
+      _shareLocalSave();renderShares();
+      alert('팀과 공유하려면 Firebase 규칙에 shares 컬렉션 허용이 필요해요.\n지금은 이 기기에만 저장됐어요.');
+    }
+  }catch(err){alert('저장 중 오류가 발생했어요. Firebase 규칙에 shares 컬렉션이 허용돼 있는지 확인해 주세요.');return;}
+  closeModal();
+}
+async function deleteShare(){
+  if(!editingShareId)return;if(!confirm('이 글을 삭제할까요?'))return;
+  try{
+    if(window._fbShares&&!window._shareErr)await window._fbShares.remove(editingShareId);
+    else{shares=shares.filter(function(x){return x.id!==editingShareId;});_shareLocalSave();renderShares();}
+  }catch(err){alert('삭제 중 오류가 발생했어요.');return;}
+  closeModal();
+}
+
+// ========== 아이폰 캘린더 내보내기 (.ics) ==========
+function icsEsc(t){return String(t||'').replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n');}
+function icsD(ds){return ds.replace(/-/g,'');}
+function icsNextDay(ds){var p=ds.split('-');var d=new Date(Date.UTC(+p[0],+p[1]-1,+p[2]+1));return d.getUTCFullYear()+String(d.getUTCMonth()+1).padStart(2,'0')+String(d.getUTCDate()).padStart(2,'0');}
+function icsFold(line){var out=[],s=line;while(s.length>70){out.push(s.slice(0,70));s=' '+s.slice(70);}out.push(s);return out.join('\r\n');}
+function buildICS(evts){
+  var now=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+Z$/,'Z');
+  var L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Trinity Airways//Flight Standards//KO','CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:트리니티항공 운항표준','X-WR-TIMEZONE:Asia/Seoul'];
+  evts.forEach(function(e){
+    L.push('BEGIN:VEVENT');
+    L.push('UID:'+e.id+'@trinity-ops');
+    L.push('DTSTAMP:'+now);
+    L.push('DTSTART;VALUE=DATE:'+icsD(e.startDate));
+    L.push('DTEND;VALUE=DATE:'+icsNextDay(e.endDate));
+    L.push(icsFold('SUMMARY:'+icsEsc((e.member?'['+e.member+'] ':'[팀] ')+e.title)));
+    if(e.note)L.push(icsFold('DESCRIPTION:'+icsEsc(e.note)));
+    L.push('END:VEVENT');
+  });
+  L.push('END:VCALENDAR');
+  return L.join('\r\n')+'\r\n';
+}
+function downloadICS(evts,fname){
+  if(!evts.length){alert('내보낼 일정이 없어요.');return;}
+  var blob=new Blob([buildICS(evts)],{type:'text/calendar;charset=utf-8'});
+  var url=URL.createObjectURL(blob);
+  var a=document.createElement('a');a.href=url;a.download=fname||'trinity-schedule.ics';a.style.display='none';
+  document.body.appendChild(a);a.click();
+  setTimeout(function(){a.remove();URL.revokeObjectURL(url);},4000);
+}
+function openIcsModal(){
+  document.querySelectorAll('.modal-overlay').forEach(function(e){e.remove();});
+  var overlay=mk('div','modal-overlay');var modal=mk('div','modal sheet');
+  var head=mk('div','sheet-head');
+  head.appendChild(mk('div','sheet-title','아이폰 캘린더에 추가'));
+  head.appendChild(mk('div','sheet-desc','범위를 고르면 캘린더용 파일(.ics)이 내려받아져요.\n열리면 「모두 추가」를 눌러 주세요.'));
+  modal.appendChild(head);
+  var ym=calYear+'-'+String((calMonth||0)+1).padStart(2,'0');
+  var first=ym+'-01',last=ym+'-31';
+  var sets=[
+    {ic:'🗓',t:'이번 달 일정',s:calYear+'년 '+((calMonth||0)+1)+'월',list:calEvents.filter(function(e){return e.startDate<=last&&e.endDate>=first;}),f:'trinity-'+ym+'.ics'}
+  ];
+  if(currentProfile)sets.push({ic:'👤',t:'내 전체 일정',s:currentProfile.name,list:calEvents.filter(function(e){return e.member===currentProfile.name;}),f:'trinity-'+shortName(currentProfile.name)+'.ics'});
+  sets.push({ic:'📌',t:'팀 공통 일정',s:'회의 등',list:calEvents.filter(function(e){return !e.member;}),f:'trinity-team.ics'});
+  sets.push({ic:'📚',t:'모든 일정',s:'팀 전체',list:calEvents.slice(),f:'trinity-all.ics'});
+  var list=mk('div','sheet-list');
+  sets.forEach(function(o){
+    var n=o.list.length;
+    var b=mk('button','sheet-opt');b.type='button';if(!n)b.disabled=true;
+    b.appendChild(mk('span','sheet-ic',o.ic));
+    var tx=mk('span','sheet-tx');tx.appendChild(mk('b','',o.t));tx.appendChild(mk('em','',o.s));b.appendChild(tx);
+    b.appendChild(mk('span','sheet-n',n?(n+'건'):'없음'));
+    b.onclick=function(){downloadICS(o.list,o.f);closeModal();};
+    list.appendChild(b);
+  });
+  modal.appendChild(list);
+  modal.appendChild(mk('div','sheet-foot','한 번 넣은 일정은 앱에서 바꿔도 자동으로 바뀌지 않아요.\n다시 내려받으면 같은 일정은 덮어써져요.'));
+  var c=mk('button','sheet-close','닫기');c.type='button';c.onclick=closeModal;modal.appendChild(c);
+  overlay.appendChild(modal);overlay.onclick=function(e){if(e.target===overlay)closeModal();};
+  document.body.appendChild(overlay);
+}
+
+// ========== 검색 펼침 ==========
+function toggleSearch(open){
+  var bar=document.getElementById('sbar'),inp=document.getElementById('rest-search');if(!bar||!inp)return;
+  if(open===undefined)open=!bar.classList.contains('open');
+  bar.classList.toggle('open',open);
+  if(open){setTimeout(function(){inp.focus();},140);}
+  else{inp.blur();if(inp.value){inp.value='';saveReset(true);renderRest();}}
+}
+
+// ========== 탭 인디케이터 (부드럽게 이동) ==========
+function moveNavInd(el){
+  var ind=document.getElementById('nav-ind');if(!ind||!el)return;
+  ind.style.width=el.offsetWidth+'px';
+  ind.style.transform='translateX('+el.offsetLeft+'px)';
+  if(!ind.classList.contains('ready'))requestAnimationFrame(function(){requestAnimationFrame(function(){ind.classList.add('ready');});});
+}
+window.addEventListener('resize',function(){moveNavInd(document.querySelector('.nav-tab.active'));});
+window.addEventListener('load',function(){moveNavInd(document.querySelector('.nav-tab.active'));});
+var _showPage0=showPage;
+showPage=function(id,el){_showPage0(id,el);moveNavInd(el);if(id==='share'){try{markSharesSeen();}catch(e){}}};
+
+// ========== 공유사항 새 글 알림 ==========
+const SEEN_KEY='trinity-share-seen-v1';
+var _lastAlerted='';
+function getSeen(){try{var v=localStorage.getItem(SEEN_KEY);return v===null?null:(parseInt(v,10)||0);}catch(e){return null;}}
+function setSeen(ms){try{localStorage.setItem(SEEN_KEY,String(ms));}catch(e){}}
+function maxShareTime(){return shares.reduce(function(m,p){return Math.max(m,p.createdAt||0);},0);}
+function unreadShares(){
+  var seen=getSeen()||0,me=currentProfile?currentProfile.name:'';
+  return shares.filter(function(p){return p.author!==me&&(p.createdAt||0)>seen;});
+}
+function updateShareBadge(){
+  var el=document.getElementById('share-badge');if(!el)return;
+  var n=(getSeen()===null||!currentProfile)?0:unreadShares().length;
+  el.textContent=n>9?'9+':String(n);el.classList.toggle('on',n>0);
+}
+function markSharesSeen(){setSeen(Math.max(maxShareTime(),getSeen()||0));updateShareBadge();}
+function buzz(){try{if(navigator.vibrate)navigator.vibrate([40,70,40]);}catch(e){}}
+function checkShareAlerts(){
+  if(!sharesLoaded||!currentProfile)return;
+  if(getSeen()===null){setSeen(maxShareTime());updateShareBadge();return;}
+  var un=unreadShares();updateShareBadge();
+  if(!un.length)return;
+  var pg=document.getElementById('page-share');
+  if(pg&&pg.classList.contains('active')){markSharesSeen();return;}
+  var key=un.map(function(p){return p.id;}).sort().join(',');
+  if(key===_lastAlerted)return;_lastAlerted=key;
+  var tries=0;
+  (function go(){
+    if(document.querySelector('.notif-overlay')&&tries++<60){setTimeout(go,500);return;}
+    buzz();showShareAlert(unreadShares());
+  })();
+}
+function showShareAlert(un){
+  if(!un.length)return;
+  document.querySelectorAll('.sh-alert').forEach(function(e){e.remove();});
+  var ov=mk('div','modal-overlay sh-alert');var box=mk('div','modal sheet');
+  var head=mk('div','sheet-head');
+  head.appendChild(mk('div','sheet-title','새 공유사항 '+un.length+'건'));
+  head.appendChild(mk('div','sheet-desc','팀원이 새 글을 올렸어요.'));
+  box.appendChild(head);
+  var list=mk('div','sheet-list');
+  un.slice().sort(function(a,b){return (b.createdAt||0)-(a.createdAt||0);}).slice(0,3).forEach(function(p){
+    var row=mk('div','sh-row');row.appendChild(mk('b','',p.title));row.appendChild(mk('em','',(p.author||'익명')+' · '+fmtShareDate(p.createdAt)));list.appendChild(row);
+  });
+  if(un.length>3)list.appendChild(mk('div','sheet-foot','외 '+(un.length-3)+'건'));
+  box.appendChild(list);
+  var btns=mk('div','sheet-btns');
+  var later=mk('button','sheet-close','나중에');later.type='button';later.onclick=function(){ov.remove();};
+  var go=mk('button','sheet-go','확인하기');go.type='button';
+  go.onclick=function(){ov.remove();var tab=document.querySelectorAll('.nav-tab')[2];showPage('share',tab);};
+  btns.appendChild(later);btns.appendChild(go);box.appendChild(btns);
+  ov.appendChild(box);ov.onclick=function(e){if(e.target===ov)ov.remove();};
+  document.body.appendChild(ov);
+}
+var _applyProfile0=applyProfile;
+applyProfile=function(m){_applyProfile0(m);setTimeout(function(){try{checkShareAlerts();updateShareBadge();}catch(e){}},300);};
+
+</script>
+</body>
+</html>
