@@ -1505,8 +1505,8 @@ function renderCal(){try{
       bar.textContent=(isStart?(x.evt.member?(narrow?shortName(x.evt.member)+' ':'['+x.evt.member+'] '):'📌 '):'')+ x.evt.title;
       bar.style.color=inkOn(getMemberColor(x.evt.member));if(narrow&&x.evt.member){bar.style.padding='0 2px';}
       bar.title=(x.evt.member||'팀 공통')+': '+x.evt.title;
-      var _txt=bar.textContent;bar.textContent='';var _sp=document.createElement('span');_sp.textContent=_txt;_sp.style.cssText='display:block;white-space:nowrap;transform-origin:0 50%;';bar.appendChild(_sp);
-      bar._cs=x.colStart;bar._ce=x.colEnd;bar._slot=x.slot;bar._sp=_sp;bar._fs0=fs;bar._narrow=narrow;
+      var _txt=bar.textContent;bar.textContent='';var _sp=document.createElement('span');_sp.textContent=_txt;_sp.style.cssText='display:block;white-space:nowrap;line-height:1.15;transform-origin:0 50%;';bar.appendChild(_sp);
+      bar._cs=x.colStart;bar._ce=x.colEnd;bar._slot=x.slot;bar._sp=_sp;bar._fs0=13;bar._narrow=narrow;
       (function(id){bar.onclick=function(e){e.stopPropagation();openEditModal(id);};})(x.evt.id);
       layer.appendChild(bar);
     });
@@ -1804,7 +1804,7 @@ if('serviceWorker' in navigator){
 }
 
 // ========== 알림 시스템 ==========
-const APP_VERSION = '2026.12.30.v21'; // 업데이트 시 이 값을 변경
+const APP_VERSION = '2026.12.30.v22'; // 업데이트 시 이 값을 변경
 const VERSION_KEY = 'trinity-app-version';
 const NOTIF_KEY   = 'trinity-notif-shown'; // 오늘 알림 이미 보여줬는지
 
@@ -2248,7 +2248,7 @@ function calFit(bar,cw){
   bar.style.setProperty('width',full+'px','important');
   var sp=bar._sp;sp.style.setProperty('padding','0 '+(pad/2)+'px','important');
   sp.style.opacity=1;sp.style.transform='none';
-  while(calMeasure(bar,size)>full+.5&&size>5)size-=.5;
+  while(calMeasure(bar,size)>full+.5&&size>5)size-=.25;
   if(calMeasure(bar,size)>full+.5){sp.style.letterSpacing='-.4px';}
   bar._fs=size;
 }
