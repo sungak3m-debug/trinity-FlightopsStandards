@@ -1381,6 +1381,25 @@ function calInit(){
   var now=new Date();calYear=now.getFullYear();calMonth=now.getMonth();
   initFirebase();
 }
+function calExpand(list,y0,y1){
+  var out=[];
+  list.forEach(function(e){
+    if(!e.yearly){out.push(e);return;}
+    var md=String(e.startDate).slice(5),sy=parseInt(String(e.startDate).slice(0,4),10)||y0;
+    for(var y=Math.max(y0,sy);y<=y1;y++){
+      var d=md;if(d==='02-29'&&!(y%4===0&&(y%100!==0||y%400===0)))d='02-28';
+      out.push(Object.assign({},e,{startDate:y+'-'+d,endDate:y+'-'+d}));
+    }
+  });
+  return out;
+}
+function birthSync(){
+  var on=!!window._mYearly,c=window._mChip;
+  if(c){c.style.background=on?'var(--rose)':'#fff';c.style.borderColor=on?'var(--rose)':'var(--g200)';c.style.color='var(--ink)';c.textContent=(on?'✓ ':'')+'🎂 생일 (매년 반복)';}
+  if(window._mEndF)window._mEndF.style.display=on?'none':'';
+  var st=document.getElementById('m-start'),en=document.getElementById('m-end');
+  if(on&&st&&en)en.value=st.value;
+}
 function calMove(dir){
   if(!calYear||calMonth===undefined){var n=new Date();calYear=n.getFullYear();calMonth=n.getMonth();}
   calMonth+=dir;
@@ -1442,7 +1461,7 @@ function renderCal(){try{
   var today=new Date();
   var totalCells=Math.ceil((firstDay+daysInMonth)/7)*7;
   var numWeeks=totalCells/7;
-  var visibleEvents=calEvents.filter(function(e){return !e.member||e.member===''||activeMembers.has(e.member);});
+  var visibleEvents=calExpand(calEvents,calYear-1,calYear+1).filter(function(e){return !e.member||e.member===''||activeMembers.has(e.member);});
   var dates=[];
   for(var i=0;i<totalCells;i++){
     var date,isOther=false;
@@ -1542,7 +1561,7 @@ function openEditModal(id){
   var evt=calEvents.find(function(e){return e.id===id;});
   if(!evt)return;
   editingEventId=id;
-  showModal({title:'일정 수정',member:evt.member,eventTitle:evt.title,startDate:evt.startDate,endDate:evt.endDate,note:evt.note||'',isNew:false});
+  showModal({title:'일정 수정',member:evt.member,eventTitle:evt.title,startDate:evt.startDate,endDate:evt.endDate,note:evt.note||'',yearly:!!evt.yearly,isNew:false});
 }
 function showModal(data){
   try{closeDayPopup();}catch(e){}
@@ -1601,6 +1620,11 @@ function showModal(data){
     presetRow.appendChild(btn);
   });
 
+  window._mYearly=!!data.yearly;window._mTitle=titleInput;
+  var bchip=document.createElement('button');bchip.type='button';window._mChip=bchip;
+  bchip.style.cssText='padding:6px 14px;border-radius:8px;border:1.5px solid var(--g200);background:#fff;font-size:12px;font-weight:600;cursor:pointer;margin-bottom:8px';
+  bchip.onclick=function(){window._mYearly=!window._mYearly;if(window._mYearly){titleInput.value='🎂 생일';presetRow.querySelectorAll('button').forEach(function(x){x.style.background='#fff';x.style.color='var(--g600)';x.style.borderColor='var(--g200)';});}else if(titleInput.value==='🎂 생일')titleInput.value='';birthSync();};
+  presetRow.appendChild(bchip);
   f2.appendChild(l2);f2.appendChild(presetRow);f2.appendChild(titleInput);
   modal.appendChild(f2);
 
@@ -1615,6 +1639,7 @@ function showModal(data){
   var endInp=document.createElement('input');endInp.className='modal-input';endInp.id='m-end';endInp.type='date';endInp.value=data.endDate;
   f4.appendChild(l4);f4.appendChild(endInp);
   dateRow.appendChild(f3);dateRow.appendChild(f4);modal.appendChild(dateRow);
+  window._mEndF=f4;startInp.addEventListener('change',function(){if(window._mYearly)endInp.value=startInp.value;});try{birthSync();}catch(e){}
 
   // 메모
   var f5=document.createElement('div');f5.className='modal-field';
@@ -1653,7 +1678,8 @@ async function saveEvent(){
   var note=document.getElementById('m-note').value.trim();
   if(!title||!startDate||!endDate){alert('제목과 날짜를 입력해주세요.');return;}
   if(endDate<startDate){alert('종료일이 시작일보다 빠를 수 없어요.');return;}
-  var data={member:member,title:title,startDate:startDate,endDate:endDate,note:note};
+  var yearly=!!window._mYearly;if(yearly)endDate=startDate;
+  var data={member:member,title:title,startDate:startDate,endDate:endDate,note:note,yearly:yearly};
   try{
     if(window._fb){
       if(editingEventId)await window._fb.update(editingEventId,data);
@@ -1709,7 +1735,7 @@ function openDayDetail(dateStr){
   var dp=dateStr.split('-');
   var dow=['일','월','화','수','목','금','토'][new Date(parseInt(dp[0]),parseInt(dp[1])-1,parseInt(dp[2])).getDay()];
   var label=parseInt(dp[1])+'월 '+parseInt(dp[2])+'일 ('+dow+')';
-  var dayEvts=calEvents.filter(function(e){
+  var dayEvts=calExpand(calEvents,parseInt(dp[0],10),parseInt(dp[0],10)).filter(function(e){
     var memberOk = !e.member || e.member==='' || activeMembers.has(e.member);
     return memberOk && e.startDate<=dateStr && e.endDate>=dateStr;
   });
@@ -1804,7 +1830,7 @@ if('serviceWorker' in navigator){
 }
 
 // ========== 알림 시스템 ==========
-const APP_VERSION = '2026.12.30.v22'; // 업데이트 시 이 값을 변경
+const APP_VERSION = '2026.12.30.v23'; // 업데이트 시 이 값을 변경
 const VERSION_KEY = 'trinity-app-version';
 const NOTIF_KEY   = 'trinity-notif-shown'; // 오늘 알림 이미 보여줬는지
 
@@ -1844,7 +1870,7 @@ function checkTodaySchedule() {
   if (localStorage.getItem(shownKey)) return;
 
   // 오늘 일정 필터 (팀 공통 + 개인 모두)
-  var todayEvts = calEvents.filter(function(e) {
+  var todayEvts = calExpand(calEvents,new Date().getFullYear(),new Date().getFullYear()).filter(function(e) {
     return e.startDate <= ds && e.endDate >= ds;
   });
 
@@ -2241,16 +2267,23 @@ function calStep(){
 function calMeasure(bar,size){
   var sp=bar._sp;sp.style.fontSize=size+'px';return sp.scrollWidth;
 }
+var _gfs={w:0,v:10};
+function calGlobalFs(cw){
+  // 모든 일정 글자를 같은 크기로: 한 칸짜리 일정(예: 재하 오전OFF)이 줄바꿈 없이 들어가는 가장 큰 크기
+  if(_gfs.w===cw)return _gfs.v;
+  var bd=document.getElementById('cal-days');if(!bd)return 10;
+  var m=document.createElement('span');m.style.cssText='position:absolute;visibility:hidden;white-space:nowrap;font-weight:600;padding:0 2px;left:0;top:0;';
+  m.textContent='재하 오전OFF';bd.appendChild(m);
+  var size=13;
+  while(size>5){m.style.fontSize=size+'px';if(m.getBoundingClientRect().width<=cw-4-3)break;size-=.25;}
+  bd.removeChild(m);_gfs={w:cw,v:size};return size;
+}
 function calFit(bar,cw){
-  // 일정 글자가 막대 안에 다 들어오도록 글자 크기를 자동으로 맞춤 (최대 크기 기준)
   var full=(bar._ce-bar._cs+1)*cw-4,pad=(bar._narrow?4:12);
-  var size=bar._fs0;
-  bar.style.setProperty('width',full+'px','important');
-  var sp=bar._sp;sp.style.setProperty('padding','0 '+(pad/2)+'px','important');
-  sp.style.opacity=1;sp.style.transform='none';
-  while(calMeasure(bar,size)>full+.5&&size>5)size-=.25;
-  if(calMeasure(bar,size)>full+.5){sp.style.letterSpacing='-.4px';}
-  bar._fs=size;
+  var sp=bar._sp;
+  sp.style.setProperty('padding','0 '+(pad/2)+'px','important');
+  sp.style.minWidth='0';sp.style.maxWidth='100%';sp.style.overflow='hidden';sp.style.textOverflow='ellipsis';
+  bar._fs=calGlobalFs(cw);
 }
 function calApply(t){
   var body=document.getElementById('cal-days');if(!body)return;
@@ -2301,7 +2334,8 @@ function zoomInit(){
   g.addEventListener('touchend',function(e){if(e.touches.length<2)d0=0;},{passive:true});
   g.addEventListener('touchcancel',function(){d0=0;},{passive:true});
   g.addEventListener('wheel',function(e){if(e.ctrlKey){e.preventDefault();calSetTarget(calTarget-e.deltaY*.0035);}},{passive:false});
-  window.addEventListener('resize',function(){var bd=document.getElementById('cal-days');if(bd){[].forEach.call(bd.querySelectorAll('.cal-evt-bar'),function(x){x._fs=undefined;});}calApply(calT);});
+  try{if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){_gfs={w:0,v:10};var bd=document.getElementById('cal-days');if(bd)[].forEach.call(bd.querySelectorAll('.cal-evt-bar'),function(x){x._fs=undefined;});calApply(calT);});}catch(e){}
+  window.addEventListener('resize',function(){_gfs={w:0,v:10};var bd=document.getElementById('cal-days');if(bd){[].forEach.call(bd.querySelectorAll('.cal-evt-bar'),function(x){x._fs=undefined;});}calApply(calT);});
 }
 function memLoadLocal(){try{var s=localStorage.getItem(MEM_KEY);if(s)memApply(JSON.parse(s));}catch(e){}}
 function memRefresh(){
